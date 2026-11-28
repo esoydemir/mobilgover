@@ -11,7 +11,8 @@ import { addDays, fmtDate, fmtDateTime } from '../features/dates';
 import { Invitations } from '../features/Invitations';
 import { AppointmentCard, ComplaintCard, MessageThread } from '../features/ServiceExtras';
 import { goRoot } from '../state/app';
-import { TYPE_LABEL, fileMeta, fmtSize, pickFile, uploadReportBytes, type Picked } from '../features/files';
+import { TYPE_LABEL, fileMeta, fmtSize, pickFile, uploadReportBytes, uploadVerificationBytes, fileError, type Picked } from '../features/files';
+import { MySubmissions, type Submission } from '../features/VerificationFiles';
 import { QUOTE_STATUS, RISK_LABEL, credentialLabel } from '../features/labels';
 import { useUi } from '../state/app';
 import { C, tint, type } from '../theme';
@@ -127,12 +128,15 @@ function Row({ label, status, note }: { label: string; status: string; note?: st
 }
 
 function MyProfessionalArea() {
-  const { call, companies } = useSession();
+  const { call, companies, token } = useSession();
   const { showToast } = useUi();
   const [sending, setSending] = useState(false);
+  const [verFile, setVerFile] = useState<Picked | null>(null);
+  const [verError, setVerError] = useState<string | null>(null);
   const me = useApi<ProfileView | null>('/pro/profile');
   const cats = useApi<Category[]>('/service-categories');
   const inbox = useApi<Inbox>(me.data ? '/pro/inbox' : null);
+  const submissions = useApi<Submission[]>(me.data ? '/pro/verifications' : null);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ displayName: '', headline: '', city: 'İstanbul' });
   const [ver, setVer] = useState({ kind: 'identity' as 'identity' | 'credential' | 'business_registration', credentialType: '', issuer: '', documentRef: '', validUntil: '' });
@@ -176,24 +180,36 @@ function MyProfessionalArea() {
         </View>
         {ver.kind === 'credential' ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-            {credentialTypes.map(c => <FilterChip key={c} label={credentialLabel(c)} px={12} active={ver.credentialType === c} onPress={() => setVer(v => ({ ...v, credentialType: c }))} />)}
+            {credentialTypes.map(c => <FilterChip key={c} testID={`ver-cred-${c}`} label={credentialLabel(c)} px={12} active={ver.credentialType === c} onPress={() => setVer(v => ({ ...v, credentialType: c }))} />)}
           </View>
         ) : null}
         <Field label="Veren kurum" testID="ver-issuer" value={ver.issuer} onChangeText={v => setVer(x => ({ ...x, issuer: v }))} />
         <Field label="Belge numarası / referans" testID="ver-ref" value={ver.documentRef} onChangeText={v => setVer(x => ({ ...x, documentRef: v }))} />
         {ver.kind !== 'identity' ? <Field label="Geçerlilik bitişi (YYYY-AA-GG)" value={ver.validUntil} onChangeText={v => setVer(x => ({ ...x, validUntil: v }))} placeholder="2028-12-31" /> : null}
+        <GhostButton testID="ver-file" label={verFile ? `Seçildi: ${verFile.name} · ${TYPE_LABEL[verFile.mime] ?? verFile.mime} · ${fmtSize(verFile.bytes.length)}` : 'Belge dosyası ekle (PDF/JPEG/PNG)'} height={38} size={12} style={{ alignSelf: 'flex-start' }}
+          onPress={async () => { setVerError(null); try { const f = await pickFile('document'); if (f) setVerFile(f); } catch (e) { setVerError(fileError(e)); } }} />
+        {!verFile ? <Text testID="ver-file-hint" style={type(11, 400, { color: C.warn, lh: 1.45 })}>Dosya eklemezsen inceleyici yalnız yazdığın alanları görür.</Text> : null}
         <GhostButton testID="ver-submit" label={sending ? 'Gönderiliyor…' : 'İncelemeye gönder'} disabled={sending || ver.issuer.trim().length < 2 || ver.documentRef.trim().length < 2 || (ver.kind === 'credential' && !ver.credentialType)}
           onPress={async () => {
             // One send per tap: the form empties on success so the same document is not submitted twice by accident.
-            setSending(true);
+            setSending(true); setVerError(null);
             await act(async () => {
-              await call('POST', '/pro/verifications', { kind: ver.kind, credentialType: ver.kind === 'credential' ? ver.credentialType : null, issuer: ver.issuer.trim(), documentRef: ver.documentRef.trim(), validUntil: ver.validUntil || null });
+              const r = await call<{ id: string }>('POST', '/pro/verifications', { kind: ver.kind, credentialType: ver.kind === 'credential' ? ver.credentialType : null, issuer: ver.issuer.trim(), documentRef: ver.documentRef.trim(), validUntil: ver.validUntil || null });
               setVer(v => ({ ...v, credentialType: '', issuer: '', documentRef: '', validUntil: '' }));
-            }, 'Belge incelemeye gönderildi');
+              const f = verFile; setVerFile(null);
+              // The record exists even if the upload fails; the file is then added from the list below, without a second record.
+              let failed: string | null = null;
+              try { if (f) await uploadVerificationBytes(token, r.id, f); } catch (e) { failed = fileError(e); }
+              await submissions.reload();
+              if (failed) setVerError(`Kayıt gönderildi ama dosya yüklenemedi: ${failed} Aşağıdaki listeden dosyayı ekle.`);
+            }, verFile ? 'Belge incelemeye gönderildi' : 'Belge incelemeye gönderildi (dosyasız)');
             setSending(false);
           }} />
+        {verError ? <ErrorBox message={verError} /> : null}
         <Text style={type(11, 400, { color: C.t3, lh: 1.45 })}>Belgeni platformdaki bir inceleyici kontrol eder; kendi belgeni doğrulayamazsın.</Text>
       </Card>
+
+      <MySubmissions q={submissions} onAdded={() => setVerError(null)} />
 
       <SectionLabel>HİZMET KATEGORİLERİ</SectionLabel>
       {(cats.data ?? []).map(c => {
@@ -231,7 +247,7 @@ function MyProfessionalArea() {
   );
 
   return (
-    <Screen title="Uzman alanı" titleEn="Professional" onRefresh={() => { void me.reload(); void inbox.reload(); }} refreshing={me.loading}>
+    <Screen title="Uzman alanı" titleEn="Professional" onRefresh={() => { void me.reload(); void inbox.reload(); void submissions.reload(); }} refreshing={me.loading}>
       {companies.length === 0 ? <Invitations onAccepted={() => goRoot('/')} /> : null}
       {error ? <ErrorBox message={error} /> : null}
       {/* Onaylı uzman önce sıradaki işini görür; onayı olmayan önce profilini ve belgelerini. */}

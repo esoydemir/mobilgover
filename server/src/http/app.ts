@@ -50,6 +50,7 @@ import { applyActivityToSite, confirmActivity } from '../services/activity';
 import { adminWork } from '../services/admin-work';
 import { addEvidence, assignableMembers, assignTask, completeTask, ensureDecisions, generateTasks, listTasks, recordMeasurement, selectServiceReportEvidence, taskDetail, topUpSite } from '../services/tasks';
 import { ALLOWED_MIME, type EvidenceStore } from '../storage/local';
+import * as vfiles from '../services/verification-files';
 
 declare module 'fastify' {
   interface FastifyRequest { principal: Principal }
@@ -98,7 +99,7 @@ export function buildApp(deps: { db: Db; store: EvidenceStore; mailer: Mailer; c
       reply.header('vary', 'origin');
       reply.header('access-control-allow-headers', 'authorization, content-type, idempotency-key');
       reply.header('access-control-allow-methods', 'GET, POST, PUT, OPTIONS');
-      reply.header('access-control-expose-headers', 'idempotent-replay');
+      reply.header('access-control-expose-headers', 'idempotent-replay, x-content-sha256, x-page-count');
       reply.header('access-control-max-age', '600');
     }
     if (req.method === 'OPTIONS') return reply.code(origin && origins.has(origin) ? 204 : 403).send();
@@ -950,6 +951,28 @@ export function buildApp(deps: { db: Db; store: EvidenceStore; mailer: Mailer; c
       validUntil: z.iso.date().nullable().optional() }).parse(req.body);
     return reply.code(201).send(await db.system(tx => mk.submitVerification(tx, req.principal, b)));
   });
+  // The document behind a submission: the expert uploads it; only the expert and a marketplace reviewer can read it.
+  const sendDocument = (reply: FastifyReply, f: { mime: string; bytes: Buffer; sha256: string }) => reply.header('content-type', f.mime).header('cache-control', 'private, no-store')
+    .header('x-content-sha256', f.sha256).header('content-disposition', 'inline').header('x-content-type-options', 'nosniff').send(f.bytes);
+  app.get('/pro/verifications', async req => db.system(tx => mk.ownSubmissions(tx, req.principal.userId)));
+  app.put('/pro/verifications/:id/content', async req => {
+    const { sha256 } = z.object({ sha256: z.string().regex(/^[0-9a-f]{64}$/) }).parse(req.query);
+    if (!Buffer.isBuffer(req.body)) throw new AppError(415, 'UNSUPPORTED_MEDIA', `Dosya gövdesi şu türlerden biri olmalı: ${ALLOWED_MIME.join(', ')}`);
+    const mime = String(req.headers['content-type'] ?? '').split(';')[0]!.trim();
+    return vfiles.uploadVerificationFile(db, store, req.principal, rvId(req), { mime, declaredSha256: sha256, bytes: req.body });
+  });
+  app.get('/pro/verifications/:id/content', async (req, reply) => sendDocument(reply, await vfiles.readVerificationFile(db, store, req.principal, rvId(req), 'owner')));
+  app.get('/admin/marketplace/verifications/:id/content', async (req, reply) => {
+    platformGate(req);
+    return sendDocument(reply, await vfiles.readVerificationFile(db, store, req.principal, rvId(req), 'reviewer'));
+  });
+  app.get('/admin/marketplace/verifications/:id/pages/:page', async (req, reply) => {
+    platformGate(req);
+    const { page } = z.object({ page: z.coerce.number().int().min(1).max(500) }).parse(req.params);
+    const f = await vfiles.verificationFilePage(db, store, req.principal, rvId(req), page);
+    reply.header('x-page-count', String(f.pages));
+    return sendDocument(reply, f);
+  });
   app.post('/pro/authorizations', async (req, reply) => {
     const { categoryCode } = z.object({ categoryCode: z.string() }).parse(req.body);
     return reply.code(201).send(await db.system(tx => mk.requestAuthorization(tx, req.principal, categoryCode)));
@@ -986,7 +1009,8 @@ export function buildApp(deps: { db: Db; store: EvidenceStore; mailer: Mailer; c
   app.get('/admin/marketplace/queue', async req => { platformGate(req); return db.system(tx => mk.reviewQueue(tx, req.principal)); });
   app.post('/admin/marketplace/verifications/:id/decide', async req => {
     platformGate(req);
-    const b = z.object({ decision: z.enum(['verified', 'rejected']), checkMethod: z.string().max(300), notes: z.string().max(2000).default('') }).parse(req.body);
+    const b = z.object({ decision: z.enum(['verified', 'rejected']), checkMethod: z.string().max(300), notes: z.string().max(2000).default(''),
+      fileSha256: z.string().regex(/^[0-9a-f]{64}$/).nullable().optional() }).parse(req.body);
     await db.system(tx => mk.decideVerification(tx, req.principal, rvId(req), b));
     return { ok: true };
   });

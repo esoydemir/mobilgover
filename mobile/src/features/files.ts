@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { API_URL, api } from '../api/client';
+import { ApiError, NetworkError } from '../api/errors';
 
 /**
  * Picking, hashing, uploading and opening evidence files (action evidence, document vault).
@@ -73,6 +74,9 @@ export async function pickFile(kind: 'photo' | 'document', maxBytes = DEFAULT_MA
   return { bytes, mime, sha256: await hash(bytes), name: a.fileName ?? 'foto.jpg' };
 }
 
+/** What to tell the person when picking, uploading or opening a file fails (uploads are not queued offline). */
+export const fileError = (e: unknown) => (e instanceof NetworkError ? 'Bağlantı yok; bağlantı gelince yeniden dene.' : e instanceof ApiError || e instanceof Error ? e.message : 'Dosya işlemi yapılamadı.');
+
 export const fileMeta = (f: Picked) => ({ mime: f.mime, sha256: f.sha256, sizeBytes: f.bytes.length });
 
 /** The expert's file for the report they registered (their own route: they are not a member of the business). */
@@ -90,7 +94,17 @@ export async function uploadBytes(token: string | null, companyId: string, evide
  * share sheet opens it (view, save to Files, send).
  */
 export async function openEvidence(token: string | null, companyId: string, evidenceId: string, opts: { download?: boolean; name?: string } = {}) {
-  const url = `${API_URL}/companies/${companyId}/evidence/${evidenceId}/content`;
+  return openFile(token, `/companies/${companyId}/evidence/${evidenceId}/content`, evidenceId, opts);
+}
+
+/** The document an expert attached to a verification record: the expert opens it on /pro, a reviewer on /admin/marketplace. */
+export const verificationFilePath = (id: string, as: 'owner' | 'reviewer') => `${as === 'owner' ? '/pro' : '/admin/marketplace'}/verifications/${id}/content`;
+export async function uploadVerificationBytes(token: string | null, id: string, f: Picked) {
+  return api('PUT', `/pro/verifications/${id}/content?sha256=${f.sha256}`, { token, bytes: { data: f.bytes, mime: f.mime } });
+}
+
+export async function openFile(token: string | null, path: string, id: string, opts: { download?: boolean; name?: string } = {}) {
+  const url = `${API_URL}${path}`;
   const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
   if (Platform.OS === 'web') {
     const res = await fetch(url, { headers });
@@ -111,7 +125,7 @@ export async function openEvidence(token: string | null, companyId: string, evid
     return;
   }
   const ext = (opts.name?.match(/\.[a-z0-9]+$/i)?.[0]) ?? '';
-  const dest = `${LegacyFS.cacheDirectory}goverhub-${evidenceId}${ext}`;
+  const dest = `${LegacyFS.cacheDirectory}goverhub-${id}${ext}`;
   const r = await LegacyFS.downloadAsync(url, dest, { headers });
   if (r.status !== 200) throw new Error(r.status === 404 ? 'Dosyayı görme yetkin yok ya da dosya yok.' : 'Dosya indirilemedi.');
   if (!(await Sharing.isAvailableAsync())) throw new Error('Bu cihazda dosya açma/paylaşma kullanılamıyor.');
@@ -123,21 +137,25 @@ export async function openEvidence(token: string | null, companyId: string, evid
  * (web: a blob URL, to be released with `release`; phone: a file in the app cache). Throws a readable message.
  */
 export async function fetchEvidenceUri(token: string | null, companyId: string, evidenceId: string): Promise<{ uri: string; mime: string; release: () => void }> {
-  const url = `${API_URL}/companies/${companyId}/evidence/${evidenceId}/content`;
+  return fetchFileUri(token, `/companies/${companyId}/evidence/${evidenceId}/content`, evidenceId);
+}
+
+export async function fetchFileUri(token: string | null, path: string, id = 'belge'): Promise<{ uri: string; mime: string; release: () => void }> {
+  const url = `${API_URL}${path}`;
   const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
   if (Platform.OS === 'web') {
     let res: Response;
-    try { res = await fetch(url, { headers }); } catch { throw new Error('Bağlantı yok; fotoğraf yüklenemedi.'); }
-    if (!res.ok) throw new Error(res.status === 404 || res.status === 403 ? 'Dosyayı görme yetkin yok ya da dosya yok.' : 'Fotoğraf yüklenemedi.');
+    try { res = await fetch(url, { headers }); } catch { throw new Error('Bağlantı yok; dosya yüklenemedi.'); }
+    if (!res.ok) throw new Error(res.status === 404 || res.status === 403 ? 'Dosyayı görme yetkin yok ya da dosya yok.' : 'Dosya yüklenemedi.');
     const blob = await res.blob();
     if (!blob.size) throw new Error('Dosya boş geldi.');
     const uri = URL.createObjectURL(blob);
     return { uri, mime: blob.type, release: () => URL.revokeObjectURL(uri) };
   }
-  const dest = `${LegacyFS.cacheDirectory}goverhub-${evidenceId}`;
+  const dest = `${LegacyFS.cacheDirectory}goverhub-${id}`;
   let r;
-  try { r = await LegacyFS.downloadAsync(url, dest, { headers }); } catch { throw new Error('Bağlantı yok; fotoğraf yüklenemedi.'); }
-  if (r.status !== 200) throw new Error(r.status === 404 || r.status === 403 ? 'Dosyayı görme yetkin yok ya da dosya yok.' : 'Fotoğraf yüklenemedi.');
+  try { r = await LegacyFS.downloadAsync(url, dest, { headers }); } catch { throw new Error('Bağlantı yok; dosya yüklenemedi.'); }
+  if (r.status !== 200) throw new Error(r.status === 404 || r.status === 403 ? 'Dosyayı görme yetkin yok ya da dosya yok.' : 'Dosya yüklenemedi.');
   return { uri: r.uri, mime: r.headers['content-type'] ?? r.headers['Content-Type'] ?? '', release: () => {} };
 }
 

@@ -87,6 +87,18 @@ async function tableCounts(c: pg.Client): Promise<Record<string, number>> {
   return out;
 }
 
+/**
+ * Every file the database calls stored: task, case and document evidence, and the documents experts attached to their
+ * verification records. A database restored from an older backup has no columns for the latter.
+ */
+async function storedFiles(c: pg.Client): Promise<{ id: string; storage_key: string; sha256: string }[]> {
+  const professional = (await c.query(`SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'professional_verifications' AND column_name = 'file_storage_key'`)).rowCount;
+  return (await c.query(
+    `SELECT id, storage_key, sha256 FROM evidence WHERE status = 'stored' AND storage_key IS NOT NULL
+     ${professional ? 'UNION ALL SELECT id, file_storage_key, file_sha256 FROM professional_verifications WHERE file_storage_key IS NOT NULL' : ''}
+     ORDER BY storage_key`)).rows;
+}
+
 export type BackupOptions = {
   ownerUrl: string; evidenceDir: string; target: BackupTarget; key: Buffer;
   /** Test hook: runs after the snapshot is taken, while pg_dump has not started yet. */
@@ -110,7 +122,7 @@ export async function createBackup(o: BackupOptions): Promise<Manifest> {
           serverVersion: (await c.query(`SHOW server_version`)).rows[0].server_version as string,
           migrations: (await c.query(`SELECT name FROM schema_migrations ORDER BY name`)).rows.map(r => r.name as string),
           rowCounts: await tableCounts(c),
-          stored: (await c.query(`SELECT storage_key, sha256 FROM evidence WHERE status = 'stored' AND storage_key IS NOT NULL ORDER BY storage_key`)).rows as { storage_key: string; sha256: string }[],
+          stored: await storedFiles(c),
         };
         await o.afterSnapshot?.();
         // Same snapshot as the queries above; the transaction stays open until pg_dump is done.
@@ -301,7 +313,7 @@ export async function checkRestored(o: { ownerUrl: string; evidenceDir: string; 
       if (!v.ok) broken.push(`${id ?? 'platform'} @${v.brokenAtSeq}: ${v.reason}`);
     }
     checks.push({ name: `denetim zincirleri (${companies.length} zincir, ${events} olay)`, ok: broken.length === 0, detail: broken.join('; ') || undefined });
-    const rows = (await c.query(`SELECT id, storage_key, sha256 FROM evidence WHERE status = 'stored' AND storage_key IS NOT NULL`)).rows;
+    const rows = await storedFiles(c);
     const bad: string[] = [];
     for (const r of rows) {
       try { if ((await shaFile(join(o.evidenceDir, r.storage_key))) !== r.sha256) bad.push(`${r.id}: özet eşleşmiyor`); } catch { bad.push(`${r.id}: dosya yok`); }
