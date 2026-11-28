@@ -18,6 +18,7 @@ import { ageLevel, readStatus, runAgeWatch, runScheduledBackup, DEFAULT_THRESHOL
 import { assertSeparate, DirTarget } from '../../src/ops/target';
 import { seedDemoCompany, seedPlatform } from '../../src/seed/demo';
 import { DevOutboxMailer } from '../../src/services/mail';
+import { createSession } from '../../src/services/principal';
 import { LocalStore } from '../../src/storage/local';
 import { client, fakeJpeg, freshEnv, type Env } from '../support/env';
 
@@ -508,4 +509,25 @@ describe('command line, as separate processes', () => {
 
 it('evidence object names do not reveal storage keys', () => {
   expect(evidenceObject('company/evidence-id')).toMatch(/^evidence\/[0-9a-f]{64}\.enc$/);
+});
+
+describe('expert verification documents', () => {
+  it('are part of the backup and come back with it', async () => {
+    const token = await env.db.system(async tx => createSession(tx, (await tx.query(`INSERT INTO users (display_name) VALUES ('Usta Yedek') RETURNING id`)).rows[0].id));
+    const expert = client(env, token);
+    await expert.post('/pro/profile', { kind: 'individual', displayName: 'Usta Yedek', headline: '', city: 'İstanbul' });
+    const id = (await expert.post('/pro/verifications', { kind: 'identity', issuer: 'Örnek kurum', documentRef: 'Y-1' })).body.id;
+    const doc = Buffer.from('%PDF-1.4\n% sentetik yedek belgesi\n%%EOF');
+    expect((await expert.put(`/pro/verifications/${id}/content?sha256=${sha(doc)}`, doc, 'application/pdf')).status).toBe(200);
+    await new Promise(r => setTimeout(r, 1100)); // backup ids have one-second resolution
+    const own = new DirTarget(join(work, 'uzman-hedef'));
+    const m = await createBackup({ ownerUrl: sourceOwner(), evidenceDir: env.evidenceDir, target: own, key });
+    const stored = m.evidence.find(e => e.sha256 === sha(doc))!;
+    expect(stored.key.startsWith('professional/')).toBe(true);
+    const dir = join(work, 'uzman-geri');
+    await emptyRestoreTarget(dir);
+    const r = await restoreBackup({ target: own, key, backupId: m.id, targetOwnerUrl: restoreDb.owner, targetEvidenceDir: dir });
+    expect(r.ok).toBe(true);
+    expect(sha(await readFile(join(dir, stored.key)))).toBe(sha(doc));
+  });
 });

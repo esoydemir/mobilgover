@@ -72,6 +72,22 @@ async function openPdf(bytes: Buffer) {
   } catch (e) { if (process.env.FT_DEBUG) console.error(e); throw new FileReadError('unreadable', 'PDF açılamadı; dosya bozuk ya da şifreli olabilir.'); }
 }
 
+/** One PDF page as a picture, so a reader sees it at the width of their screen without depending on the browser's PDF viewer. */
+export async function renderPdfPage(bytes: Buffer, pageNumber: number): Promise<{ png: Buffer; pages: number } | null> {
+  const { doc, task } = await openPdf(bytes);
+  try {
+    if (pageNumber > doc.numPages) return null;
+    const page = await doc.getPage(pageNumber);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: Math.min(2.2, 1200 / base.width, 2400 / base.height) });
+    const { createCanvas } = await import('@napi-rs/canvas');
+    const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height)); const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx as any, canvas: canvas as any, viewport }).promise;
+    return { png: canvas.toBuffer('image/png'), pages: doc.numPages };
+  } finally { await task.destroy().catch(() => undefined); }
+}
+
 async function readPdf(bytes: Buffer): Promise<FileReading> {
   const { doc, task } = await openPdf(bytes);
   try {

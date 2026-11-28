@@ -114,6 +114,13 @@ export async function submitVerification(tx: Tx, p: Principal, b: { kind: 'ident
   return { id: r.rows[0]!.id, status: 'pending' };
 }
 
+/** The expert's own submissions, with whether each one has its document file. */
+export async function ownSubmissions(tx: Tx, userId: string) {
+  return (await tx.query(
+    `SELECT v.id, v.kind, v.credential_type, v.issuer, v.document_ref, v.status, v.submitted_at, v.file_mime, v.file_size FROM professional_verifications v
+       JOIN professional_profiles pp ON pp.id = v.profile_id WHERE pp.user_id = $1 ORDER BY v.submitted_at DESC`, [userId])).rows;
+}
+
 export async function requestAuthorization(tx: Tx, p: Principal, categoryCode: string) {
   const pr = await ownProfile(tx, p);
   const cat = (await tx.query(`SELECT code FROM service_categories WHERE code = $1`, [categoryCode])).rows[0];
@@ -128,16 +135,18 @@ export async function requestAuthorization(tx: Tx, p: Principal, categoryCode: s
 
 // ── Marketplace review (platform) ──
 
-export async function decideVerification(tx: Tx, p: Principal, id: string, b: { decision: 'verified' | 'rejected'; checkMethod: string; notes: string }) {
+/** `fileSha256`, when sent, is the file the reviewer had on screen (null: none). A decision never lands on a record that changed under them. */
+export async function decideVerification(tx: Tx, p: Principal, id: string, b: { decision: 'verified' | 'rejected'; checkMethod: string; notes: string; fileSha256?: string | null }) {
   if (!isReviewer(p)) throw forbidden();
   const v = (await tx.query(`SELECT v.*, pp.user_id FROM professional_verifications v JOIN professional_profiles pp ON pp.id = v.profile_id WHERE v.id = $1 FOR UPDATE OF v`, [id])).rows[0];
   if (!v) throw notFound('Doğrulama');
   if (v.status !== 'pending') throw conflict('INVALID_STATE', 'Bu doğrulama zaten sonuçlanmış.');
   if (v.user_id === p.userId) throw forbidden('Kendi belgeni doğrulayamazsın.');
+  if (b.fileSha256 !== undefined && b.fileSha256 !== v.file_sha256) throw conflict('FILE_CHANGED', 'Sen bakarken bu kaydın belge dosyası değişti. Dosyayı açıp yeniden karar ver.');
   if (b.checkMethod.trim().length < 5) throw invalid('Nasıl kontrol edildiğini yaz (ör. "e-Devlet belge sorgusu").');
   await tx.query(`UPDATE professional_verifications SET status = $2, check_method = $3, notes = $4, checked_by = $5, checked_at = now() WHERE id = $1`,
     [id, b.decision, b.checkMethod, b.notes, p.userId]);
-  await appendAudit(tx, { companyId: null, actorId: p.userId, eventType: 'pro.verification_decided', entityType: 'professional_verification', entityId: id, payload: { decision: b.decision, kind: v.kind } });
+  await appendAudit(tx, { companyId: null, actorId: p.userId, eventType: 'pro.verification_decided', entityType: 'professional_verification', entityId: id, payload: { decision: b.decision, kind: v.kind, fileSha256: v.file_sha256 } });
 }
 
 /**
@@ -182,10 +191,11 @@ export async function reviewQueue(tx: Tx, p: Principal) {
        JOIN professional_profiles pp ON pp.id = a.profile_id JOIN service_categories c ON c.code = a.category_code WHERE a.status = 'pending' ORDER BY a.requested_at`)).rows;
   // Context a reviewer needs next to the decision: the same expert's other submissions (each submission is its own record; there is no document version number) and,
   // for a category request, the state of the expert's documents it can rest on.
-  const docs = (await tx.query(`SELECT id, profile_id, kind, credential_type, issuer, document_ref, valid_until, status, submitted_at, checked_at FROM professional_verifications
+  const docs = (await tx.query(`SELECT id, profile_id, kind, credential_type, issuer, document_ref, valid_until, status, submitted_at, checked_at, file_mime, file_size, file_sha256 FROM professional_verifications
      WHERE profile_id = ANY($1::uuid[]) ORDER BY submitted_at DESC`, [[...new Set([...verifications, ...authorizations].map((r: any) => r.profile_id))]])).rows;
   const of = (r: any) => docs.filter((d: any) => d.profile_id === r.profile_id);
-  return { verifications: verifications.map((v: any) => ({ ...v, profile_documents: of(v).filter((d: any) => d.id !== v.id) })),
+  // The storage key is internal; a file is reached only through its own route.
+  return { verifications: verifications.map(({ file_storage_key: _key, ...v }: any) => ({ ...v, profile_documents: of(v).filter((d: any) => d.id !== v.id) })),
     authorizations: authorizations.map((a: any) => ({ ...a, profile_documents: of(a) })) };
 }
 
