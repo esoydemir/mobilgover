@@ -157,7 +157,7 @@ function SubHeader({ title, titleEn, siteId, siteLine }: { title: string; titleE
         {company ? (
           <View testID="subheader-context" style={{ marginTop: 1 }}>
             <Text numberOfLines={1} style={type(12, 600, { color: C.t2, lh: 1.3 })}>{company.name}</Text>
-            {siteName ? <Text testID="subheader-site" numberOfLines={1} style={type(12, 700, { color: C.t1, lh: 1.3 })}>{siteName}</Text> : null}
+            {siteName ? <Text testID="subheader-site" numberOfLines={siteLine ? 2 : 1} style={type(12, 700, { color: C.t1, lh: 1.3 })}>{siteName}</Text> : null}
           </View>
         ) : null}
       </View>

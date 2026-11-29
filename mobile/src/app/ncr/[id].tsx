@@ -55,11 +55,12 @@ export default function NcrRoute() {
             {n.recurrence_count ? ` · ${n.recurrence_count + 1}. TEKRAR` : ''}{n.reopened_count ? ` · ${n.reopened_count} KEZ YENİDEN AÇILDI` : ''}
           </Text>
         </View>
-        <Text style={[type(20, 700, { ls: -0.02, lh: 1.25 }), { marginTop: 10 }]}>{n.title}</Text>
+        {n.site_name || n.equipment ? <Text testID="ncr-place" style={[type(15, 700, { lh: 1.35 }), { marginTop: 10 }]}>{[n.site_name, n.equipment?.name].filter(Boolean).join(' · ')}</Text> : null}
+        <Text style={[type(20, 700, { ls: -0.02, lh: 1.25 }), { marginTop: 6 }]}>{n.title}</Text>
         <Text style={[type(13, 400, { lh: 1.5, color: C.t2 }), { marginTop: 8 }]}>{n.description}</Text>
         <Text style={[type(11.5, 400, { color: C.t3 }), { marginTop: 8 }]}>
           {n.source === 'manual' ? 'Elle bildirildi' : 'Görevden açıldı'} · tespit {fmtDateTime(n.detected_at)}
-          {n.source === 'manual' ? ` · ${HAZARDS.find(h => h[0] === n.hazard_type)?.[1] ?? n.hazard_type}` : ''}{n.equipment ? ` · ${n.equipment.name}` : ''}
+          {n.source === 'manual' ? ` · ${HAZARDS.find(h => h[0] === n.hazard_type)?.[1] ?? n.hazard_type}` : ''}
         </Text>
         <Text style={[type(11.5, 400, { color: C.t3 }), { marginTop: 4 }]}>
           Risk: önem {SEVERITY_LABEL[n.risk_rationale.severity] ?? n.risk_rationale.severity}{n.risk_rationale.escalatedBy ? `, tekrar nedeniyle +${n.risk_rationale.escalatedBy} seviye` : ''}{n.risk_rationale.independentVerification ? ' · bağımsız doğrulama gerekir' : ''}
