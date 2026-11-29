@@ -9,6 +9,7 @@ import { listAssignments, relatedCourses } from './training';
 import { notify, siteManagers } from './notifications';
 import { ALLOWED_MIME } from '../storage/local';
 import { canReadDoc } from './documents';
+import { scanError, scanStates } from './filescan';
 
 /** Example response windows per risk level; a company sets its own in production. */
 const RESPONSE_HOURS: Record<string, number> = { critical: 4, high: 24, medium: 72, low: 168 };
@@ -263,19 +264,32 @@ export async function getNonconformity(tx: Tx, p: Principal, companyId: string, 
 
 const iso = (d: string | Date | null) => (d ? new Date(d).toISOString() : null);
 
+/** The files a closure rests on: those of the originating task and every service report asked for from this case. */
+async function caseFiles(tx: Tx, n: any) {
+  return (await tx.query(
+    `SELECT e.id AS "evidenceId", e.sha256, false AS report, true AS latest FROM evidence e WHERE e.task_id = $1 AND e.company_id = $3 AND e.status = 'stored' AND e.sha256 IS NOT NULL
+     UNION ALL
+     SELECT e.id, e.sha256, true, sr.version = (SELECT max(m.version) FROM service_job_reports m WHERE m.job_id = sr.job_id)
+       FROM service_requests q JOIN service_jobs j ON j.request_id = q.id JOIN service_job_reports sr ON sr.job_id = j.id
+       JOIN evidence e ON e.document_version_id = sr.document_version_id AND e.status = 'stored'
+      WHERE q.ncr_id = $2 AND q.company_id = $3`, [n.task_id, n.id, n.company_id])).rows as { evidenceId: string; sha256: string; report: boolean; latest: boolean }[];
+}
+
 /**
  * What the case rests on, for the person who judges or closes it: the first finding (measurement, note, files of the originating task)
  * and every version of the service reports asked for from this case. Only these; nothing else of the tasks or the vault.
  */
 async function caseProof(tx: Tx, companyId: string, n: any) {
   let task = null;
+  const files = await caseFiles(tx, n);
+  const scan = await scanStates(tx, files.map(f => f.sha256));
   if (n.task_id) {
     const t = (await tx.query(`SELECT t.completed_at, u.display_name AS completed_by FROM tasks t LEFT JOIN users u ON u.id = t.completed_by WHERE t.id = $1 AND t.company_id = $2`, [n.task_id, companyId])).rows[0];
     const measurements = (await tx.query(`SELECT value, unit, within_limit AS "withinLimit", measured_at AS "measuredAt" FROM measurements WHERE task_id = $1 ORDER BY recorded_at`, [n.task_id])).rows;
-    const ev = (await tx.query(`SELECT id, kind, mime, body FROM evidence WHERE task_id = $1 AND company_id = $2 AND status = 'stored' ORDER BY created_at`, [n.task_id, companyId])).rows;
+    const ev = (await tx.query(`SELECT id, kind, mime, body, sha256 FROM evidence WHERE task_id = $1 AND company_id = $2 AND status = 'stored' ORDER BY created_at`, [n.task_id, companyId])).rows;
     task = { completedBy: t?.completed_by ?? null, completedAt: t?.completed_at ?? null, measurements,
       notes: ev.filter(e => e.kind === 'note' && e.body?.text).map(e => e.body.text as string),
-      files: ev.filter(e => e.kind === 'photo' || e.kind === 'document').map(e => ({ evidenceId: e.id as string, kind: e.kind as string, mime: e.mime as string })) };
+      files: ev.filter(e => e.kind === 'photo' || e.kind === 'document').map(e => ({ evidenceId: e.id as string, kind: e.kind as string, mime: e.mime as string, scan: scan(e.sha256) })) };
   }
   const reports = (await tx.query(
     `SELECT q.title, sr.version, sr.report, sr.submitted_at AS "submittedAt", sr.decision, sr.decision_note AS "decisionNote", v.review_status AS "reviewStatus",
@@ -283,7 +297,8 @@ async function caseProof(tx: Tx, companyId: string, n: any) {
        FROM service_requests q JOIN service_jobs j ON j.request_id = q.id JOIN service_job_reports sr ON sr.job_id = j.id
        LEFT JOIN document_versions v ON v.id = sr.document_version_id
       WHERE q.ncr_id = $1 AND q.company_id = $2 ORDER BY q.created_at, sr.version`, [n.id, companyId])).rows;
-  return { task, reports };
+  const reportScan = new Map(files.filter(f => f.report).map(f => [f.evidenceId, scan(f.sha256)]));
+  return { task, reports: reports.map(r => ({ ...r, scan: r.evidenceId ? reportScan.get(r.evidenceId) ?? null : null })) };
 }
 
 /** Closure: independent, labelled self-verification (low/medium risk), or refused. */
@@ -638,12 +653,24 @@ export async function verify(tx: Tx, p: Principal, companyId: string, id: string
   if (b.result === 'effective' && !f.readyForEffectiveness) throw new AppError(422, 'FLOW_INCOMPLETE', `Önce: ${f.blockers.join(' ')}`);
   // The device may be fixed and measuring normally; a product effect still needs its own decision before closure.
   if (b.result === 'effective') await assertProductClosable(tx, n);
+  // Closing is a decision on the evidence: nothing it rests on may still be waiting for its scan. A blocked file cannot be
+  // replaced after the fact; the closure then records that it could not be opened.
+  const unopened: { evidenceId: string; sha256: string }[] = [];
+  if (b.result === 'effective') {
+    const files = (await caseFiles(tx, n)).filter(x => x.latest);
+    const scan = await scanStates(tx, files.map(x => x.sha256));
+    for (const x of files) {
+      const state = scan(x.sha256)!;
+      if (state.status === 'pending') throw scanError(state);
+      if (state.status === 'blocked') unopened.push({ evidenceId: x.evidenceId, sha256: x.sha256 });
+    }
+  }
   await tx.query(`INSERT INTO ncr_verifications (company_id, ncr_id, iteration, result, notes, verified_by, verification_mode, verified_via) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
     [companyId, id, n.iteration, b.result, b.notes.trim(), p.userId, mode, via]);
   if (b.result === 'effective') {
     await tx.query(`UPDATE nonconformities SET status = 'closed', closed_by = $2, closed_at = clock_timestamp() WHERE id = $1`, [id, p.userId]);
     await appendAudit(tx, { companyId, actorId: p.userId, eventType: 'nonconformity.closed', entityType: 'nonconformity', entityId: id,
-      payload: { notes: b.notes.trim(), iteration: n.iteration, mode, via } });
+      payload: { notes: b.notes.trim(), iteration: n.iteration, mode, via, ...(unopened.length ? { blockedFiles: unopened } : {}) } });
   } else {
     await tx.query(`UPDATE nonconformities SET status = 'open', iteration = iteration + 1 WHERE id = $1`, [id]);
     await appendAudit(tx, { companyId, actorId: p.userId, eventType: 'nonconformity.verification_failed', entityType: 'nonconformity', entityId: id, payload: { notes: b.notes.trim(), iteration: n.iteration } });

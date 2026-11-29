@@ -5,6 +5,7 @@ import { contentMatchesMime, sha256Hex, type EvidenceStore } from '../storage/lo
 import { suggestCategories } from '../domain/intent';
 import { createHash } from 'node:crypto';
 import { appendAudit } from './audit';
+import { assertClean, enqueueScan } from './filescan';
 
 /**
  * Professional network, first version.
@@ -88,6 +89,7 @@ export async function setPhoto(db: Db, store: EvidenceStore, p: Principal, mime:
   try { await store.put(key, bytes); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e; }
   await db.system(async tx => {
     await myProfile(tx, p);
+    await enqueueScan(tx, sha256Hex(bytes), key);
     await tx.query(`UPDATE network_profiles SET photo_key = $2, photo_mime = $3, updated_at = clock_timestamp() WHERE user_id = $1`, [p.userId, key, mime]);
   });
   return { ok: true };
@@ -99,6 +101,7 @@ export async function getPhoto(db: Db, store: EvidenceStore, p: Principal, userI
     return (await tx.query(`SELECT photo_key, photo_mime FROM network_profiles WHERE user_id = $1 AND status = 'active'`, [userId])).rows[0];
   });
   if (!row?.photo_key) throw notFound('Fotoğraf');
+  await db.system(tx => assertClean(tx, String(row.photo_key).split('/').pop()!));
   const bytes = await store.get(row.photo_key);
   if (!bytes) throw notFound('Fotoğraf');
   return { mime: row.photo_mime as string, bytes };

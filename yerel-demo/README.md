@@ -212,7 +212,7 @@ docker @DC up -d --no-deps db                  # boş veritabanı (uygulama hen�
 docker run --rm -v goverhub-demo_yedek:/k:ro -v goverhub-geri_yedek:/h alpine sh -c "cp -a /k/. /h/ && chown -R 1000:1000 /h"
 docker run --rm -v goverhub-demo_ayar:/k:ro -v goverhub-geri_ayar:/h alpine sh -c "cp /k/yedek.key /h/ && cp /k/mfa.key /h/ && chown 1000:1000 /h/* && chmod 600 /h/*.key"
 docker @DC run --rm --no-deps --entrypoint goverhub-yedek app geri-yukle   # son yedeği yükler ve sınar
-docker @DC up -d --no-deps app proxy                                       # http://localhost:8096
+docker @DC up -d --no-deps tarama app proxy                                # http://localhost:8096
 ```
 
 Başarı ölçütü: komut **"SONUÇ: TAMAM"** yazar (şifre çözme, migration listesi, tablo satır sayıları, denetim zincirleri, **kayıtlı her kanıt dosyasının varlığı ve özeti**). **Dosyalar eksikse ya da özetleri tutmuyorsa tatbikat başarılı sayılmaz**; araç bu durumda hata verir. Sonra 8096'da bir görevi, bir belge sürümünü ve bir kanıt fotoğrafını açıp çalışan demoyla karşılaştır.
@@ -220,6 +220,8 @@ Başarı ölçütü: komut **"SONUÇ: TAMAM"** yazar (şifre çözme, migration 
 Yarıda kesilen geri yükleme: aracın işlem günlüğü kapsayıcının içinde durur; kesilirse ortamı silip (`docker @DC down -v`) baştan boş kur ve yeniden yükle. `-p goverhub-geri` yerine çalışan demonun proje adını yazarsan onu silersin; komutu çalıştırmadan önce proje adını kontrol et.
 
 Deneme bitince: `docker @DC down -v` yalnızca `goverhub-geri` ortamını siler.
+
+Dosyaların tarama sonucu yedekle birlikte döner. 038 öncesi bir yedekten dönülürse dosyaların hepsi "Tarama bekliyor" olarak gelir ve tarayıcı çalışınca taranır.
 
 ### 6.3 Ayrı, boş ortam (temiz kurulum denemesi)
 
@@ -237,6 +239,17 @@ Deneme bitince: `docker @DC down -v` yalnızca `goverhub-geri` ortamını siler.
 Hangi parçanın eksik olduğunu sunucu söyler (giriş yapmış kullanıcıyla): `GET /api/system/modules` (OCR, PDF, model; her biri için eksik olan, kullanıcının neyi kaybettiği ve nasıl düzeltileceği). Model sağlıklı mı sorusu, modelin **yanıt kalitesinden** ayrıdır: bu uç yalnız modele ulaşılıp ulaşılamadığını söyler.
 
 **Otomatik tarayıcı testleri (isteğe bağlı, geliştirici için):** `e2e/yerel-demo-akis.cjs`, `e2e/yerel-demo-yeni.cjs`, `e2e/yerel-demo-tek-yonetici.cjs`, `e2e/yerel-demo-egitim.cjs`, `e2e/yerel-demo-ag.cjs`, `e2e/yerel-demo-6-sogutucu.cjs` ve `e2e/yerel-demo-6-diger.cjs` her çalıştırmada kendi demo işletmesini ve `<rol>.<çalıştırma>@demo.goverhub.test` adreslerini oluşturur; mevcut demo işletmesine yazmaz. Bu test işletmeleri de demo olarak işaretlidir; sıfırlama onları da siler.
+
+### 6.5 Yüklenen dosyaların taranması
+
+`tarama` hizmeti (ClamAV, resmî imaj) kurulumun içinde çalışır; dosyalar bilgisayardan çıkmaz. İnternetten yalnız imza güncellemesi indirilir.
+
+- Her yüklenen dosya önce **"Tarama bekliyor"** olur. Motor "temiz" demeden dosya açılamaz, indirilemez, OCR ile okunamaz ve üzerinde karar verilemez. Motor kapalıysa, zaman aşımına uğrarsa ya da yanıt vermezse dosya beklemede kalır.
+- Hazır olup olmadığı: `durum.cmd` (motor, imza sürümü ve tarihi, bekleyen ve engellenen dosya sayısı); uygulamada platform inceleyicisi ve işletme sahibi/merkez yöneticisi için aynı bilgi.
+- Güncellemede `--no-deps` kullanıyorsan hizmeti adıyla başlat: `docker compose up -d --wait --no-deps tarama app proxy`.
+- Bellek: motor yaklaşık 1 GB, imza yenilenirken kısa süre yaklaşık 2 GB.
+- Gerçek motorla denetim (yalnız gösterim kipli ortamda): `node tarama-denetimi.mjs http://127.0.0.1:8080 -- -f compose.yaml`.
+- Sınırlar: imza güncellendikten sonra daha önce temiz bulunan dosyalar yeniden taranmaz; imza yaşı için bir eşik uygulanmaz (tarihi gösterilir); tarama belgenin gerçekliğini doğrulamaz.
 
 ## 7. Nasıl çalışıyor
 

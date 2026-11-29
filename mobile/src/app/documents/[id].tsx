@@ -11,6 +11,7 @@ import { useUi } from '../../state/app';
 import { fmtDateTime } from '../../features/dates';
 import { ExtractionCard, QrCard } from '../../features/Group4';
 import { DOC_STATUS, DOC_TYPE, ISSUER_METHOD, STATUS_NOTE, fmtDay, fmtRange, issuerLine, type IssuerCheck } from '../../features/documents';
+import { SCAN_LABEL, usePollWhilePending, useRetryScan, type ScanState } from '../../features/scan';
 import { ACCEPTED, TYPE_LABEL, fileMeta, fmtSize, openEvidence, pickFile, uploadBytes, type Picked } from '../../features/files';
 import { C, tint, type } from '../../theme';
 
@@ -18,7 +19,7 @@ type Version = { id: string; version: number; valid_from: string | null; valid_u
   review_notes: string | null; reviewed_at: string | null; reviewed_by_name: string | null; uploaded_by_name: string; uploaded_at: string;
   issuer_check_method: string | null; issuer_check_ref: string | null; issuer_check_notes: string | null; issuer_checked_at: string | null; issuer_checked_by_name: string | null;
   evidence_id: string | null; file_status: string | null; mime: string | null; size_bytes: number | null; declared_sha256: string | null; file_rejection: string | null;
-  canReview: boolean; reviewBlockedReason: string | null; canRecordIssuerCheck: boolean; canRetryUpload: boolean; isLatest: boolean };
+  canReview: boolean; reviewBlockedReason: string | null; canRecordIssuerCheck: boolean; canRetryUpload: boolean; isLatest: boolean; scan: ScanState | null };
 type Origin = { requestId: string; requestTitle: string; requestStatus: string; jobStatus: string; siteName: string; providerName: string; taskId: string | null; taskTitle: string | null; taskDueAt: string | null; taskStatus: string | null };
 type DocDetail = { id: string; docType: string; title: string; issuer: string | null; documentNo: string | null; siteId: string | null; siteName: string | null; equipmentName: string | null;
   issuerCheck: IssuerCheck; status: string; expiring: boolean; notYetValid: boolean; currentVersionId: string | null; validFrom: string | null; validUntil: string | null; expiryWarningDays: number;
@@ -240,6 +241,8 @@ function VersionRow({ v, d, current, onOpen, onDone }: { v: Version; d: DocDetai
   const { company, call } = useSession();
   const { showToast } = useUi();
   const [mode, setMode] = useState<'review' | 'issuer' | null>(null);
+  const scan = useRetryScan(onDone);
+  usePollWhilePending(v.scan?.status === 'pending', onDone);
   const [notes, setNotes] = useState('');
   const [until, setUntil] = useState(v.valid_until ?? '');
   const [noEnd, setNoEnd] = useState(false);
@@ -270,10 +273,13 @@ function VersionRow({ v, d, current, onOpen, onDone }: { v: Version; d: DocDetai
         <Text style={type(12, 400, { color: C.t2, lh: 1.45 })}>Düzenleyen kurumla doğrulama (uygulama sorgulamadı): kaydeden {v.issuer_checked_by_name} · {ISSUER_METHOD[v.issuer_check_method]} · ref. {v.issuer_check_ref}
           {v.issuer_check_notes ? ` · ${v.issuer_check_notes}` : ''}{v.issuer_checked_at ? ` · ${fmtDateTime(v.issuer_checked_at)}` : ''}</Text>
       ) : null}
+      {v.scan && v.scan.status !== 'clean' ? <Text testID={`doc-scan-${v.version}`} style={type(12, 500, { color: v.scan.status === 'blocked' ? C.crit : C.warn, lh: 1.45 })}>{v.scan.message}</Text>
+        : v.scan ? <Text testID={`doc-scan-${v.version}`} style={type(11, 400, { color: C.t3 })}>{SCAN_LABEL.clean}</Text> : null}
       {v.reviewBlockedReason ? <Text style={type(11.5, 400, { color: C.t3 })}>{v.reviewBlockedReason}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 7, flexWrap: 'wrap', marginTop: 3 }}>
-        {v.evidence_id && v.file_status === 'stored' ? <GhostButton testID={`doc-file-open-${v.version}`} label="Aç" height={34} size={11.5} onPress={() => onOpen(v, false)} /> : null}
-        {v.evidence_id && v.file_status === 'stored' ? <GhostButton testID={`doc-file-download-${v.version}`} label={Platform.OS === 'web' ? 'İndir' : 'Kaydet / paylaş'} height={34} size={11.5} onPress={() => onOpen(v, true)} /> : null}
+        {v.scan?.status === 'pending' ? <GhostButton testID={`doc-file-rescan-${v.version}`} label={scan.busy ? 'Deneniyor…' : 'Taramayı yeniden dene'} height={34} size={11.5} disabled={scan.busy} onPress={() => { void scan.retry(v.declared_sha256!); }} /> : null}
+        {v.evidence_id && v.scan?.status === 'clean' ? <GhostButton testID={`doc-file-open-${v.version}`} label="Aç" height={34} size={11.5} onPress={() => onOpen(v, false)} /> : null}
+        {v.evidence_id && v.scan?.status === 'clean' ? <GhostButton testID={`doc-file-download-${v.version}`} label={Platform.OS === 'web' ? 'İndir' : 'Kaydet / paylaş'} height={34} size={11.5} onPress={() => onOpen(v, true)} /> : null}
         {v.canReview && !mode ? <GhostButton testID={`doc-review-open-${v.version}`} label="Kurum içi incele" height={34} size={11.5} color={C.lime} border={tint.lime(0.35)} onPress={() => setMode('review')} /> : null}
         {v.canRecordIssuerCheck && !mode ? <GhostButton testID={`doc-issuer-open-${v.version}`} label="Kurum doğrulamasını kaydet" height={34} size={11.5} onPress={() => setMode('issuer')} /> : null}
       </View>

@@ -10,6 +10,7 @@ import { Callout, Card, Eyebrow, GhostButton, Pill, PrimaryButton, shortWhy } fr
 import { fmtDateTime } from '../../features/dates';
 import { SEVERITY_LABEL } from '../../features/labels';
 import { ActionsCard, AssignmentCard, CaseSummary, CauseCard, CriticalFirst, FlowStepper, HistoryCard, LinkedRecords, ProofCard, ServiceLinkCard, SupportCard, TrainingCard, VerificationCard } from '../../features/ncr/parts';
+import { NowCard } from '../../features/ncr/NowCard';
 import { ProductCard } from '../../features/ncr/ProductCard';
 import { HAZARDS, type NcrDetail } from '../../features/ncr/types';
 import { useUi } from '../../state/app';
@@ -66,6 +67,8 @@ export default function NcrRoute() {
           Risk: önem {SEVERITY_LABEL[n.risk_rationale.severity] ?? n.risk_rationale.severity}{n.risk_rationale.escalatedBy ? `, tekrar nedeniyle +${n.risk_rationale.escalatedBy} seviye` : ''}{n.risk_rationale.independentVerification ? ' · bağımsız doğrulama gerekir' : ''}
         </Text>
       </Card>
+
+      <NowCard n={n} />
 
       {n.emergency_instruction && n.status !== 'closed' ? (
         <View style={{ borderWidth: 1, borderColor: tint.crit(0.3), backgroundColor: tint.crit(0.06), borderRadius: 18, padding: 14, gap: 6 }}>

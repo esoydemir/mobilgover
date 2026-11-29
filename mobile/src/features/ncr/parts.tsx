@@ -436,6 +436,7 @@ export function ProofCard({ n }: { n: NcrDetail }) {
           <Text style={type(13, 700)}>İlk bulgu{t.completedBy ? ` · ${t.completedBy}` : ''}{t.completedAt ? ` · ${fmtDateTime(t.completedAt)}` : ''}</Text>
           {t.measurements.map((m, i) => <Text key={i} testID="ncr-proof-measurement" style={type(12.5, 600, { color: m.withinLimit ? C.t1 : C.crit })}>Ölçüm {String(Number(m.value)).replace('.', ',')} {m.unit} · {m.withinLimit ? 'limit içinde' : 'LİMİT DIŞI'}</Text>)}
           {t.notes.map((x, i) => <Text key={i} style={type(12.5, 400, { color: C.t2, lh: 1.45 })}>Not: {x}</Text>)}
+          {t.files.filter(f => f.scan && f.scan.status !== 'clean').map(f => <Text key={`s-${f.evidenceId}`} testID="ncr-proof-scan" style={type(12, 500, { color: f.scan!.status === 'blocked' ? C.crit : C.warn, lh: 1.45 })}>{f.scan!.message}</Text>)}
           {t.files.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {t.files.map((f, i) => f.kind === 'photo' ? <EvidencePreview key={f.evidenceId} id={f.evidenceId} label={`FOTOĞRAF ${i + 1}`} />
               : <GhostButton key={f.evidenceId} label={`Belge ${i + 1} · aç`} height={36} size={12} onPress={() => open(f.evidenceId)} />)}

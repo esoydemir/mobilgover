@@ -13,6 +13,7 @@
     "seed:demo": "tsx src/seed/run.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "scan:status": "tsx src/ops/cli.ts scan-status",
     "backup": "tsx src/ops/cli.ts backup",
     "backup:verify": "tsx src/ops/cli.ts verify",
     "restore": "tsx src/ops/cli.ts restore",

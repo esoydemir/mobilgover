@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Text, View } from 'react-native';
 import { errorText } from '../api/client';
 import { useSession } from '../api/session';
@@ -73,7 +73,7 @@ function ProfileCard({ v }: { v: ProfileView }) {
       <Card>
         <Eyebrow>NE KONTROL EDİLDİ</Eyebrow>
         <Row label="Kimlik" status={v.identity.status} note={v.identity.method} />
-        {v.credentials.map(c => <Row key={c.id} label={credentialLabel(c.credential_type)} status={c.expired ? 'expired' : c.status} note={`${c.issuer}${c.valid_until ? ` · ${c.valid_until}'e kadar` : ''}${c.check_method ? ` · ${c.check_method}` : ''}`} />)}
+        {v.credentials.map(c => <Row key={c.id} label={credentialLabel(c.credential_type)} status={c.expired ? 'expired' : c.status} note={`${c.issuer}${c.valid_until ? ` · ${fmtDate(c.valid_until)} tarihine kadar` : ''}${c.check_method ? ` · ${c.check_method}` : ''}`} />)}
         {v.businessRegistration.map(b => <Row key={b.id} label="İşletme kaydı" status={b.status} />)}
         <Text style={[type(10.5, 600, { ls: 0.1, color: C.t3 }), { marginTop: 14 }]}>KONTROL EDİLMEYEN</Text>
         {v.notChecked.map(n => <Text key={n} style={[type(12, 400, { color: C.t2 }), { marginTop: 4 }]}>• {n}</Text>)}
@@ -83,7 +83,7 @@ function ProfileCard({ v }: { v: ProfileView }) {
         {v.authorizedCategories.length === 0 ? <Text style={[type(12.5, 400, { color: C.t2 }), { marginTop: 10 }]}>Henüz onaylı kategori yok; bu profil hizmet sunamaz.</Text> : null}
         {v.authorizedCategories.map(a => (
           <View key={a.category_code} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
-            <Text style={[type(13, 600, { color: C.lime }), { flex: 1 }]}>✓ {a.name}{a.valid_until ? ` · ${fmtDate(a.valid_until)}'e kadar` : ''}</Text>
+            <Text style={[type(13, 600, { color: C.lime }), { flex: 1 }]}>✓ {a.name}{a.valid_until ? ` · ${fmtDate(a.valid_until)} tarihine kadar` : ''}</Text>
             {a.is_example ? <ExampleBadge label="ÖRNEK KATEGORİ" /> : null}
           </View>
         ))}
@@ -133,6 +133,11 @@ function MyProfessionalArea() {
   const [sending, setSending] = useState(false);
   const [verFile, setVerFile] = useState<Picked | null>(null);
   const [verError, setVerError] = useState<string | null>(null);
+  // A renewal of a decided application: sent as a new application that names the one it replaces.
+  const [renews, setRenews] = useState<Submission | null>(null);
+  // "Yenisini gönder" sits below the form: bring the prefilled form into view (a phone browser has scrollIntoView; the toast covers the rest).
+  const renewsBox = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => { (renewsBox.current as unknown as { scrollIntoView?: (o: object) => void } | null)?.scrollIntoView?.({ block: 'center' }); }, [renews]);
   const me = useApi<ProfileView | null>('/pro/profile');
   const cats = useApi<Category[]>('/service-categories');
   const inbox = useApi<Inbox>(me.data ? '/pro/inbox' : null);
@@ -173,6 +178,12 @@ function MyProfessionalArea() {
 
       <SectionLabel>DOĞRULAMA İÇİN BELGE GÖNDER</SectionLabel>
       <Card style={{ gap: 10 }}>
+        {renews ? (
+          <View ref={renewsBox} testID="ver-renews" style={{ gap: 6 }}>
+            <Text style={type(12.5, 600, { lh: 1.45 })}>{`${renews.document_ref} başvurusunun yerine yeni başvuru. Önceki karar eski dosyada kalır; bu dosya ayrıca incelenir.`}</Text>
+            <GhostButton testID="ver-renews-cancel" label="Vazgeç" height={34} size={12} style={{ alignSelf: 'flex-start' }} onPress={() => setRenews(null)} />
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
           {([['identity', 'Kimlik'], ['credential', 'Mesleki belge'], ['business_registration', 'İşletme kaydı']] as const).map(([k, l]) => (
             <FilterChip key={k} label={l} px={12} active={ver.kind === k} onPress={() => setVer(v => ({ ...v, kind: k }))} />
@@ -194,7 +205,8 @@ function MyProfessionalArea() {
             // One send per tap: the form empties on success so the same document is not submitted twice by accident.
             setSending(true); setVerError(null);
             await act(async () => {
-              const r = await call<{ id: string }>('POST', '/pro/verifications', { kind: ver.kind, credentialType: ver.kind === 'credential' ? ver.credentialType : null, issuer: ver.issuer.trim(), documentRef: ver.documentRef.trim(), validUntil: ver.validUntil || null });
+              const r = await call<{ id: string }>('POST', '/pro/verifications', { kind: ver.kind, credentialType: ver.kind === 'credential' ? ver.credentialType : null, issuer: ver.issuer.trim(), documentRef: ver.documentRef.trim(), validUntil: ver.validUntil || null, replacesId: renews?.id ?? null });
+              setRenews(null);
               setVer(v => ({ ...v, credentialType: '', issuer: '', documentRef: '', validUntil: '' }));
               const f = verFile; setVerFile(null);
               // The record exists even if the upload fails; the file is then added from the list below, without a second record.
@@ -209,7 +221,11 @@ function MyProfessionalArea() {
         <Text style={type(11, 400, { color: C.t3, lh: 1.45 })}>Belgeni platformdaki bir inceleyici kontrol eder; kendi belgeni doğrulayamazsın.</Text>
       </Card>
 
-      <MySubmissions q={submissions} onAdded={() => setVerError(null)} />
+      <MySubmissions q={submissions} onAdded={() => setVerError(null)} onRenew={s => {
+        setRenews(s); setVerFile(null); setVerError(null);
+        setVer({ kind: s.kind as 'identity' | 'credential' | 'business_registration', credentialType: s.credential_type ?? '', issuer: s.issuer, documentRef: s.document_ref, validUntil: '' });
+        showToast('Form dolduruldu: yeni dosyayı ve bitiş tarihini ekle');
+      }} />
 
       <SectionLabel>HİZMET KATEGORİLERİ</SectionLabel>
       {(cats.data ?? []).map(c => {

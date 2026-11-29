@@ -7,6 +7,16 @@ import { migrate } from '../../src/db/migrate';
 import { buildApp } from '../../src/http/app';
 import { DevOutboxMailer } from '../../src/services/mail';
 import { LocalStore } from '../../src/storage/local';
+import { FileScans, type Scanner } from '../../src/services/filescan';
+
+/**
+ * Stand-in for the scan engine in tests: every file is clean, answered at once. Tests of the gate pass their own scanner;
+ * the real engine is exercised separately against a running installation.
+ */
+export const cleanScanner: Scanner = {
+  info: async () => ({ engine: 'Test tarayıcısı (taklit)', signatureVersion: '1', signatureDate: null }),
+  scan: async () => ({ clean: true }),
+};
 
 /**
  * Acceptance tests run against a real PostgreSQL. Point them at a throwaway
@@ -20,7 +30,9 @@ export function testUrls() {
   return { app, owner };
 }
 
-export async function freshEnv(opts: { demoMode?: boolean; allowExampleRules?: boolean; mfaRequiredForPlatform?: boolean; demoLoginDomain?: string; legislation?: import('../../src/services/legislation').LegislationConfig; llm?: import('../../src/services/llm').LlmConfig | null } = {}) {
+export async function freshEnv(opts: { demoMode?: boolean; allowExampleRules?: boolean; mfaRequiredForPlatform?: boolean; demoLoginDomain?: string; legislation?: import('../../src/services/legislation').LegislationConfig; llm?: import('../../src/services/llm').LlmConfig | null;
+  /** null: no scanner configured. `inlineScan: false` leaves scanning to the test (call scans.drain()). */
+  scanner?: Scanner | null; inlineScan?: boolean } = {}) {
   const urls = testUrls();
   const owner = new pg.Client({ connectionString: urls.owner });
   await owner.connect();
@@ -38,12 +50,15 @@ export async function freshEnv(opts: { demoMode?: boolean; allowExampleRules?: b
     demoLoginDomain: opts.demoLoginDomain,
     llm: opts.llm ?? null,
   };
-  const app = buildApp({ db, store, mailer: new DevOutboxMailer(db), config, legislation: opts.legislation });
+  const scans = new FileScans(db, store, opts.scanner === undefined ? cleanScanner : opts.scanner, () => {}, opts.inlineScan ?? true);
+  // Without inline scanning nothing runs behind the test's back: no scan starts until it calls drain().
+  if (opts.inlineScan === false) scans.kick = () => {};
+  const app = buildApp({ db, store, mailer: new DevOutboxMailer(db), config, legislation: opts.legislation, scans });
   /** Direct connection as the owner, for assertions the API deliberately cannot make. */
   const ownerDb = new pg.Client({ connectionString: urls.owner });
   await ownerDb.connect();
   return {
-    db, app, store, evidenceDir: dir, ownerDb,
+    db, app, store, scans, evidenceDir: dir, ownerDb,
     async close() { await app.close(); await db.close(); await ownerDb.end(); },
   };
 }

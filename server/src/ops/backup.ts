@@ -88,15 +88,19 @@ async function tableCounts(c: pg.Client): Promise<Record<string, number>> {
 }
 
 /**
- * Every file the database calls stored: task, case and document evidence, and the documents experts attached to their
- * verification records. A database restored from an older backup has no columns for the latter.
+ * Every file the database calls stored: task, case and document evidence, and every version of the documents experts attached
+ * to their verification records. A database restored from an older backup has no versions table (one file per record) or no
+ * file columns at all.
  */
 async function storedFiles(c: pg.Client): Promise<{ id: string; storage_key: string; sha256: string }[]> {
-  const professional = (await c.query(`SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'professional_verifications' AND column_name = 'file_storage_key'`)).rowCount;
+  const has = async (table: string, column: string) =>
+    (await c.query(`SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2`, [table, column])).rowCount;
+  const professional = await has('professional_verification_files', 'storage_key')
+    ? 'UNION ALL SELECT verification_id, storage_key, sha256 FROM professional_verification_files'
+    : await has('professional_verifications', 'file_storage_key') ? 'UNION ALL SELECT id, file_storage_key, file_sha256 FROM professional_verifications WHERE file_storage_key IS NOT NULL' : '';
   return (await c.query(
     `SELECT id, storage_key, sha256 FROM evidence WHERE status = 'stored' AND storage_key IS NOT NULL
-     ${professional ? 'UNION ALL SELECT id, file_storage_key, file_sha256 FROM professional_verifications WHERE file_storage_key IS NOT NULL' : ''}
-     ORDER BY storage_key`)).rows;
+     ${professional} ORDER BY storage_key`)).rows;
 }
 
 export type BackupOptions = {

@@ -3,6 +3,7 @@ import { AppError, conflict, forbidden, invalid, notFound } from '../domain/erro
 import { can, type Principal } from '../domain/permissions';
 import { ALLOWED_MIME } from '../storage/local';
 import { appendAudit } from './audit';
+import { assertClean, scanStates } from './filescan';
 import { notify, siteManagers } from './notifications';
 
 /**
@@ -220,6 +221,8 @@ export async function getDocument(tx: Tx, p: Principal, companyId: string, id: s
   const versions = (await tx.query(`${VERSIONS_SQL} WHERE v.document_id = $1 ORDER BY v.version DESC`, [id])).rows;
   const st = documentStatus(versions, day(new Date()), d.remind_days ?? EXPIRY_WARNING_DAYS);
   const uses = await documentUses(tx, id);
+  const scan = await scanStates(tx, versions.map(v => (v.file_status === 'stored' ? v.declared_sha256 : null)));
+  const scanOf = (v: any) => (v.file_status === 'stored' ? scan(v.declared_sha256) : null);
   const review = can(p, 'document.review', { companyId, siteId: d.site_id }).ok;
   const write = can(p, 'document.write', { companyId, siteId: d.site_id }).ok;
   const shares = d.site_id ? [] : (await tx.query(`SELECT sh.id, sh.site_id, s.name AS site_name, sh.granted_at, u.display_name AS granted_by_name FROM document_shares sh
@@ -239,12 +242,13 @@ export async function getDocument(tx: Tx, p: Principal, companyId: string, id: s
     remindUser: d.remind_user_id ? { id: d.remind_user_id, name: await nameOf(tx, d.remind_user_id) } : null,
     // Kept apart: what the document is kept for, and which obligations it is used to satisfy right now.
     satisfiesObligations: uses.filter(u => u.kind === 'obligation').map(u => ({ ref: u.ref, name: u.name, purpose: u.purpose })),
-    versions: versions.map(v => ({ ...v, isLatest: v.version === versions[0]?.version,
+    versions: versions.map(v => ({ ...v, scan: scanOf(v), isLatest: v.version === versions[0]?.version,
       canRecordIssuerCheck: review && v.review_status === 'verified' && !v.issuer_check_method,
       canRetryUpload: write && v.file_status === 'pending_upload' && v.uploaded_by === p.userId,
-      canReview: review && v.review_status === 'unreviewed' && v.file_status === 'stored' && v.uploaded_by !== p.userId,
+      canReview: review && v.review_status === 'unreviewed' && scanOf(v)?.status === 'clean' && v.uploaded_by !== p.userId,
       reviewBlockedReason: review && v.review_status === 'unreviewed' && v.uploaded_by === p.userId ? 'Belgeyi sen yükledin; başka bir yetkili incelemeli.'
-        : review && v.review_status === 'unreviewed' && v.file_status !== 'stored' ? 'Dosya henüz yüklenmedi.' : null })),
+        : review && v.review_status === 'unreviewed' && v.file_status !== 'stored' ? 'Dosya henüz yüklenmedi.'
+          : review && v.review_status === 'unreviewed' && scanOf(v)?.status !== 'clean' ? 'İnceleme, dosya güvenlik taramasından geçince açılır.' : null })),
     permissions: { write, review, share: write && !d.site_id },
   };
 }
@@ -303,6 +307,8 @@ export async function reviewVersion(tx: Tx, p: Principal, companyId: string, id:
   if (v.review_status !== 'unreviewed') throw conflict('ALREADY_REVIEWED', 'Bu sürüm zaten incelendi.');
   if (v.uploaded_by === p.userId) throw new AppError(422, 'REVIEWER_IS_UPLOADER', 'Belgeyi yükleyen kişi inceleyemez; başka bir yetkili incelemeli.');
   if (v.file_status !== 'stored') throw new AppError(422, 'FILE_MISSING', 'Dosya yüklenmeden belge incelenemez.');
+  const file = (await tx.query(`SELECT sha256 FROM evidence WHERE document_version_id = $1 AND status = 'stored' ORDER BY created_at DESC LIMIT 1`, [versionId])).rows[0];
+  if (file) await assertClean(tx, file.sha256);
   if (b.notes.trim().length < 5) throw invalid('Neyi kontrol ettiğini yaz (en az birkaç kelime).');
   const validFrom = b.validFrom !== undefined ? b.validFrom : v.valid_from;
   const validUntil = b.validUntil !== undefined ? b.validUntil : v.valid_until;

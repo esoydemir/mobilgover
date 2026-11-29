@@ -112,7 +112,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Derle ve başlat (baslat.cmd ile aynı compose komutu)
-        run: docker compose up -d --build --remove-orphans --wait --wait-timeout 300
+        run: docker compose up -d --build --remove-orphans --wait --wait-timeout 600
       - name: Yalnızca 127.0.0.1:8080 yayınlanmış olmalı
         run: |
           docker compose ps --format '{{.Service}} {{.Publishers}}'
@@ -131,6 +131,9 @@ jobs:
           curl -fsS -H "authorization: Bearer $tok" $B/companies | tee /tmp/companies.json | head -c 300; echo
           grep -q 'Kahve Durağı (DEMO)' /tmp/companies.json
           curl -fsS -o /dev/null http://127.0.0.1:8080/
+      # Gerçek ClamAV (taklit değil): temiz PDF, standart zararsız deneme imzası, motor durdurma ve geri dönüş.
+      - name: Dosya taraması — gerçek motorla kabul ve kesinti
+        run: node tarama-denetimi.mjs http://127.0.0.1:8080 -- -f compose.yaml
       - name: Durdur/başlat sonrası kayıtlar korunur, demo verisi tekrar yüklenmez
         run: |
           set -eu

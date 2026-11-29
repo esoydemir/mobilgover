@@ -51,12 +51,14 @@ import { adminWork } from '../services/admin-work';
 import { addEvidence, assignableMembers, assignTask, completeTask, ensureDecisions, generateTasks, listTasks, recordMeasurement, selectServiceReportEvidence, taskDetail, topUpSite } from '../services/tasks';
 import { ALLOWED_MIME, type EvidenceStore } from '../storage/local';
 import * as vfiles from '../services/verification-files';
+import { FileScans, retryScan } from '../services/filescan';
 
 declare module 'fastify' {
   interface FastifyRequest { principal: Principal }
 }
 
 const uuid = z.uuid();
+const sha = z.string().regex(/^[0-9a-f]{64}$/);
 const companyParams = z.object({ companyId: uuid });
 
 /**
@@ -77,10 +79,12 @@ export type LogSink = (line: Record<string, unknown>) => void;
 /** Routes that work without a session. */
 const PUBLIC = new Set(['/health', '/env', '/auth/email/start', '/auth/email/verify', '/auth/mfa/verify', '/dev/outbox/latest']);
 
-export function buildApp(deps: { db: Db; store: EvidenceStore; mailer: Mailer; config: AppConfig; log?: LogSink; legislation?: leg.LegislationConfig }) {
+export function buildApp(deps: { db: Db; store: EvidenceStore; mailer: Mailer; config: AppConfig; log?: LogSink; legislation?: leg.LegislationConfig; scans?: FileScans }) {
   docs.MAX_UPLOAD_BYTES.value = deps.config.maxUploadBytes;
   const { db, store, mailer, config } = deps;
   const log: LogSink = deps.log ?? (() => {});
+  // Without a scanner every upload waits: the safe default.
+  const scans = deps.scans ?? new FileScans(db, store, null, log);
   const app = Fastify({ logger: false, bodyLimit: 1024 * 1024, trustProxy: config.trustProxy?.length ? config.trustProxy : false });
   app.addHook('onResponse', async (req, reply) => {
     log({ level: 'info', method: req.method, route: req.routeOptions.url ?? 'unknown', status: reply.statusCode, ms: Math.round(reply.elapsedTime) });
@@ -194,6 +198,13 @@ export function buildApp(deps: { db: Db; store: EvidenceStore; mailer: Mailer; c
     });
     if (out.replay) reply.header('idempotent-replay', 'true');
     return reply.code(out.status).send(out.body);
+  }
+
+  /** A stored upload is queued; scanning starts at once and the answer does not wait for it. */
+  async function scanned<T>(upload: Promise<T>): Promise<T> {
+    const out = await upload;
+    await scans.uploaded();
+    return out;
   }
 
   /** Rule and platform administration needs a second factor on the session. */
@@ -580,7 +591,7 @@ export function buildApp(deps: { db: Db; store: EvidenceStore; mailer: Mailer; c
     const companyId = company(req);
     const { evidenceId } = z.object({ evidenceId: uuid }).parse(req.params);
     if (!Buffer.isBuffer(req.body)) throw new AppError(415, 'UNSUPPORTED_MEDIA', `Dosya gövdesi şu türlerden biri olmalı: ${ALLOWED_MIME.join(', ')}`);
-    return uploadContent(db, store, req.principal, companyId, evidenceId, req.body);
+    return scanned(uploadContent(db, store, req.principal, companyId, evidenceId, req.body));
   });
   app.get('/companies/:companyId/evidence/:evidenceId/content', async (req, reply) => {
     const companyId = company(req);
@@ -948,7 +959,7 @@ export function buildApp(deps: { db: Db; store: EvidenceStore; mailer: Mailer; c
   app.post('/pro/verifications', async (req, reply) => {
     const b = z.object({ kind: z.enum(['identity', 'business_registration', 'credential']), credentialType: z.string().regex(/^[a-z_]+$/).nullable().optional(),
       issuer: z.string().trim().min(2).max(200), documentRef: z.string().trim().min(2).max(200), scopeNote: z.string().max(500).nullable().optional(),
-      validUntil: z.iso.date().nullable().optional() }).parse(req.body);
+      validUntil: z.iso.date().nullable().optional(), replacesId: uuid.nullable().optional() }).parse(req.body);
     return reply.code(201).send(await db.system(tx => mk.submitVerification(tx, req.principal, b)));
   });
   // The document behind a submission: the expert uploads it; only the expert and a marketplace reviewer can read it.
@@ -956,22 +967,39 @@ export function buildApp(deps: { db: Db; store: EvidenceStore; mailer: Mailer; c
     .header('x-content-sha256', f.sha256).header('content-disposition', 'inline').header('x-content-type-options', 'nosniff').send(f.bytes);
   app.get('/pro/verifications', async req => db.system(tx => mk.ownSubmissions(tx, req.principal.userId)));
   app.put('/pro/verifications/:id/content', async req => {
-    const { sha256 } = z.object({ sha256: z.string().regex(/^[0-9a-f]{64}$/) }).parse(req.query);
+    const { sha256, name } = z.object({ sha256: sha, name: z.string().max(300).optional() }).parse(req.query);
     if (!Buffer.isBuffer(req.body)) throw new AppError(415, 'UNSUPPORTED_MEDIA', `Dosya gövdesi şu türlerden biri olmalı: ${ALLOWED_MIME.join(', ')}`);
     const mime = String(req.headers['content-type'] ?? '').split(';')[0]!.trim();
-    return vfiles.uploadVerificationFile(db, store, req.principal, rvId(req), { mime, declaredSha256: sha256, bytes: req.body });
+    return scanned(vfiles.uploadVerificationFile(db, store, req.principal, rvId(req), { mime, declaredSha256: sha256, bytes: req.body, fileName: name }));
   });
-  app.get('/pro/verifications/:id/content', async (req, reply) => sendDocument(reply, await vfiles.readVerificationFile(db, store, req.principal, rvId(req), 'owner')));
+  // `v` names one version by its digest; without it the newest one is meant.
+  const wanted = (req: FastifyRequest) => z.object({ v: sha.optional() }).parse(req.query).v ?? null;
+  app.get('/pro/verifications/:id/content', async (req, reply) => sendDocument(reply, await vfiles.readVerificationFile(db, store, req.principal, rvId(req), 'owner', { sha256: wanted(req) })));
   app.get('/admin/marketplace/verifications/:id/content', async (req, reply) => {
     platformGate(req);
-    return sendDocument(reply, await vfiles.readVerificationFile(db, store, req.principal, rvId(req), 'reviewer'));
+    return sendDocument(reply, await vfiles.readVerificationFile(db, store, req.principal, rvId(req), 'reviewer', { sha256: wanted(req) }));
   });
   app.get('/admin/marketplace/verifications/:id/pages/:page', async (req, reply) => {
     platformGate(req);
     const { page } = z.object({ page: z.coerce.number().int().min(1).max(500) }).parse(req.params);
-    const f = await vfiles.verificationFilePage(db, store, req.principal, rvId(req), page);
+    const f = await vfiles.verificationFilePage(db, store, req.principal, rvId(req), page, wanted(req));
     reply.header('x-page-count', String(f.pages));
     return sendDocument(reply, f);
+  });
+  app.get('/admin/marketplace/verifications/:id', async req => { platformGate(req); return db.system(tx => mk.verificationRecord(tx, req.principal, rvId(req))); });
+  app.get('/admin/marketplace/decisions', async req => { platformGate(req); return db.system(tx => mk.recentDecisions(tx, req.principal)); });
+  // "Try now" for a waiting file. Knowing the digest is not access to the file, and the answer says nothing about it.
+  app.post('/file-scans/:sha256/retry', async req => {
+    const { sha256 } = z.object({ sha256: sha }).parse(req.params);
+    await db.system(tx => retryScan(tx, sha256));
+    await scans.uploaded();
+    return { ok: true };
+  });
+  // Engine and signature readiness, for whoever runs the installation or answers for a business.
+  app.get('/admin/scanner', async req => {
+    const p = req.principal;
+    if (!p.platformRoles.length && !p.memberships.some(m => m.role === 'owner' || m.role === 'hq_manager')) throw forbidden('Tarama durumunu yalnız yöneticiler görebilir.');
+    return scans.status();
   });
   app.post('/pro/authorizations', async (req, reply) => {
     const { categoryCode } = z.object({ categoryCode: z.string() }).parse(req.body);
@@ -1002,14 +1030,14 @@ export function buildApp(deps: { db: Db; store: EvidenceStore; mailer: Mailer; c
     const { id, evidenceId } = z.object({ id: uuid, evidenceId: uuid }).parse(req.params);
     if (!Buffer.isBuffer(req.body)) throw new AppError(415, 'UNSUPPORTED_MEDIA', `Dosya gövdesi şu türlerden biri olmalı: ${ALLOWED_MIME.join(', ')}`);
     const companyId = await db.system(tx => mk.reportEvidenceCompany(tx, req.principal, id, evidenceId));
-    return uploadContent(db, store, req.principal, companyId, evidenceId, req.body);
+    return scanned(uploadContent(db, store, req.principal, companyId, evidenceId, req.body));
   });
 
   // ── Marketplace: review (platform) ──
   app.get('/admin/marketplace/queue', async req => { platformGate(req); return db.system(tx => mk.reviewQueue(tx, req.principal)); });
   app.post('/admin/marketplace/verifications/:id/decide', async req => {
     platformGate(req);
-    const b = z.object({ decision: z.enum(['verified', 'rejected']), checkMethod: z.string().max(300), notes: z.string().max(2000).default(''),
+    const b = z.object({ decision: z.enum(['verified', 'rejected', 'changes_requested']), checkMethod: z.string().max(300).default(''), notes: z.string().max(2000).default(''),
       fileSha256: z.string().regex(/^[0-9a-f]{64}$/).nullable().optional() }).parse(req.body);
     await db.system(tx => mk.decideVerification(tx, req.principal, rvId(req), b));
     return { ok: true };
@@ -1256,7 +1284,7 @@ export function buildApp(deps: { db: Db; store: EvidenceStore; mailer: Mailer; c
   });
   app.put('/network/profile/photo', async req => {
     if (!Buffer.isBuffer(req.body)) throw new AppError(415, 'UNSUPPORTED_MEDIA', 'Fotoğraf JPEG ya da PNG olmalı.');
-    return net.setPhoto(db, store, req.principal, String(req.headers['content-type']).split(';')[0]!, req.body);
+    return scanned(net.setPhoto(db, store, req.principal, String(req.headers['content-type']).split(';')[0]!, req.body));
   });
   app.get('/network/profiles/:userId/photo', async (req, reply) => {
     const { userId } = z.object({ userId: uuid }).parse(req.params);
