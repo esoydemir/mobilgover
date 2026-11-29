@@ -86,6 +86,13 @@ function MarketPanel({ item, onDone, onStale }: { item: Item; onDone: () => Prom
       <PanelHead eyebrow={<Badge tone="info">{item.kindLabel}</Badge>} title={item.title} badges={<Badge tone="warn">{v || a ? `${item.since ? waitFrom(item.since) : ''} bekliyor` : `${item.days ?? 0} gündür bekliyor`}</Badge>} />
       {documents}
       <div className="gh-panel-scroll" data-testid="pazar-detail">
+        {/* Belge kaydında alanlar en üstte: dosyanın yanında, kaydırmadan karşılaştırılır. */}
+        {v ? (
+          <Section no={1} title="Başvuru alanları — dosyayla karşılaştır">
+            <Kv rows={[['Uzman', v.display_name], ['Belge türü', KIND(v)], ['Düzenleyen', v.issuer], ['Belge no', <span className="gh-mono">{v.document_ref}</span>], ['Geçerlilik', v.valid_until ? `${dayTr(v.valid_until)} tarihine kadar` : 'Süre belirtilmemiş'], ['Sunuş tarihi', dateTimeTr(v.submitted_at)], ['Kayıt kodu', <span className="gh-mono">{v.id.slice(0, 8)}</span>], ['Not', v.scope_note]]} />
+            <Callout tone="info">Her sunum ayrı bir kayıttır ve dosyası sonradan değiştirilmez. Uzman belgeyi yenilerse yeni bir kayıt oluşur.</Callout>
+          </Section>
+        ) : null}
         <NowBox testid="pazar-now"
           why={v ? `Uzman bu belgeyi ${dateTimeTr(v.submitted_at)} tarihinde sundu; henüz kontrol edilmedi. Sıra pazar yeri inceleyicisinde.`
             : a ? `${dateTimeTr(a.requested_at)} tarihli kategori başvurusu karar bekliyor. Sıra pazar yeri inceleyicisinde.${missing.length ? ` Onay için eksik doğrulanmış belge: ${missing.join(', ')}.` : ''}`
@@ -95,10 +102,6 @@ function MarketPanel({ item, onDone, onStale }: { item: Item; onDone: () => Prom
               : item.tab === 'sikayetler' ? ['Gerekçe yazıp şikâyeti karara bağlayabilirsin.'] : []} />
         {v ? (
           <>
-            <Section no={1} title="Belge ve kayıt">
-              <Kv rows={[['Uzman', v.display_name], ['Belge türü', KIND(v)], ['Düzenleyen', v.issuer], ['Belge no', <span className="gh-mono">{v.document_ref}</span>], ['Geçerlilik', v.valid_until ? `${dayTr(v.valid_until)} tarihine kadar` : 'Süre belirtilmemiş'], ['Sunuş tarihi', dateTimeTr(v.submitted_at)], ['Kayıt kodu', <span className="gh-mono">{v.id.slice(0, 8)}</span>], ['Not', v.scope_note]]} />
-              <Callout tone="info">Her sunum ayrı bir kayıttır ve dosyası sonradan değiştirilmez. Uzman belgeyi yenilerse yeni bir kayıt oluşur.</Callout>
-            </Section>
             <Section no={2} title="Aynı uzmanın diğer belgeleri">
               {docs.length === 0 ? <div className="gh-note" data-testid="pazar-nodocs">Bu uzmanın başka belge kaydı yok.</div> : history(docs)}
             </Section>
