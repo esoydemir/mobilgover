@@ -14,6 +14,7 @@ export type NcrDetail = {
   owner: { id: string; name: string | null; active: boolean } | null;
   overdue: boolean;
   equipment: { id: string; name: string; type: string } | null;
+  site_name?: string | null;
   task: { id: string; obligation_id: string; title: string; instructions: string } | null;
   flow: { stages: { key: StageKey; state: 'done' | 'active' | 'todo'; missing: string | null }[]; readyForEffectiveness: boolean; blockers: string[] };
   steps: { step: string; notes: string; done_by: string; done_by_name: string; done_at: string; iteration: number;

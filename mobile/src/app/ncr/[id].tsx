@@ -44,7 +44,8 @@ export default function NcrRoute() {
   };
 
   return (
-    <Screen title="Uygunsuzluk" titleEn="Nonconformity" onRefresh={q.reload} refreshing={q.loading} siteId={n.site_id}>
+    <Screen title="Uygunsuzluk" titleEn="Nonconformity" onRefresh={q.reload} refreshing={q.loading} siteId={n.site_id}
+      siteLine={[n.site_name, n.equipment?.name].filter(Boolean).join(' · ') || null}>
       {q.stale ? <StaleNote /> : null}
       <Card border={n.status === 'closed' ? C.bd : tint.crit(0.35)}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

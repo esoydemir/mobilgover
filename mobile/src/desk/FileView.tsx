@@ -44,11 +44,12 @@ export function FileView({ id, mime, size, sha, label }: { id: string; mime: str
   return (
     <figure className="gh-file" data-testid="pazar-file" data-source-sha={pages[0]?.sha ?? ''}>
       <figcaption><b>{label}</b><span>{pdf ? 'PDF' : mime === 'image/png' ? 'PNG' : 'JPEG'}{total > 1 ? ` · ${total} sayfa` : ''}{size ? ` · ${fmtSize(size)}` : ''}{sha ? <> · <span className="gh-mono" title={sha}>özet {sha.slice(0, 10)}</span></> : null}</span></figcaption>
+      {total > SHOWN_PAGES ? <p className="gh-file-limit" data-testid="pazar-file-limit"><b>{total} sayfanın yalnız ilk {SHOWN_PAGES} sayfası burada.</b> Kalan {total - SHOWN_PAGES} sayfa için dosyanın kendisini aç.</p> : null}
       {error ? <Callout tone="crit" testid="pazar-file-error"><b>Dosya açılamadı: </b>{error} <Btn size="sm" onClick={() => setAttempt(a => a + 1)}>Yeniden dene</Btn></Callout> : null}
       <div className="gh-file-pages" data-zoom={zoom} tabIndex={0} aria-label={`${label}: sayfalar`}>
         {pages.map((p, i) => <img key={p.uri} src={p.uri} alt={`${label}, sayfa ${i + 1}`} />)}
         {!error && (pages.length === 0 || pages.length < Math.min(total, SHOWN_PAGES)) ? <Loading what="Belge" /> : null}
-        {total > SHOWN_PAGES ? <p className="gh-note">İlk {SHOWN_PAGES} sayfa gösteriliyor; tamamı için dosyayı aç.</p> : null}
+        {total > SHOWN_PAGES && pages.length >= SHOWN_PAGES ? <p className="gh-note">Önizleme burada biter ({SHOWN_PAGES}/{total}). Tamamı için dosyanın kendisini aç.</p> : null}
       </div>
       <div className="gh-file-foot">
         <button type="button" onClick={() => setZoom(z => !z)} aria-pressed={zoom} data-testid="pazar-file-zoom">{zoom ? 'Sütuna sığdır' : 'Yakınlaştır'}</button>
