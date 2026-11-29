@@ -24,11 +24,13 @@ type Props = {
   refreshing?: boolean;
   /** Site of the record shown (task, case). Sub-screens always say which business, and this site, the person is looking at. */
   siteId?: string | null;
+  /** Overrides the second header line, e.g. "branch · equipment" of the record shown. */
+  siteLine?: string | null;
   /** The desk shell already names the page; no second header inside it. */
   noHeader?: boolean;
 };
 
-export function Screen({ children, title, titleEn, gap = 12, contentStyle, onRefresh, refreshing = false, siteId, noHeader = false }: Props) {
+export function Screen({ children, title, titleEn, gap = 12, contentStyle, onRefresh, refreshing = false, siteId, siteLine, noHeader = false }: Props) {
   const insets = useSafeAreaInsets();
   // The glass header floats over the content, so the content starts below its measured height and scrolls under it.
   const [measured, setHead] = useState(insets.top + 68);
@@ -49,7 +51,7 @@ export function Screen({ children, title, titleEn, gap = 12, contentStyle, onRef
       {noHeader ? null : (
       <View onLayout={e => setHead(Math.round(e.nativeEvent.layout.height))}
         style={[{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, borderBottomWidth: 1, borderBottomColor: C.bd, zIndex: 5 }, glass]}>
-        {title === undefined ? <BrandHeader /> : <SubHeader title={title} titleEn={titleEn} siteId={siteId} />}
+        {title === undefined ? <BrandHeader /> : <SubHeader title={title} titleEn={titleEn} siteId={siteId} siteLine={siteLine} />}
       </View>
       )}
     </View>
@@ -140,9 +142,9 @@ function NotificationBell({ companyId }: { companyId: string }) {
   );
 }
 
-function SubHeader({ title, titleEn, siteId }: { title: string; titleEn?: string; siteId?: string | null }) {
+function SubHeader({ title, titleEn, siteId, siteLine }: { title: string; titleEn?: string; siteId?: string | null; siteLine?: string | null }) {
   const { company } = useSession();
-  const siteName = siteId ? company?.sites.find(s => s.id === siteId)?.name : null;
+  const siteName = siteLine || (siteId ? company?.sites.find(s => s.id === siteId)?.name : null);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 2, paddingHorizontal: 16, paddingBottom: 10 }}>
       <Tap accessibilityLabel="Geri" onPress={goBack} style={{ width: 44, height: 44, borderRadius: 14, borderWidth: 1, borderColor: C.bd, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}>

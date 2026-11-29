@@ -60,6 +60,9 @@ describe('B-07 outside verifier scope', () => {
     expect((await ex.get(`${C()}/nonconformities/${assigned}`)).status).toBe(200);
     expect((await ex.get(`${C()}/nonconformities/${other}`)).status).toBe(404);
     const d = (await ex.get(`${C()}/nonconformities/${assigned}`)).body;
+    // The case names its own branch (so the outsider knows what they are closing); other branches stay hidden.
+    expect(d.site_name).toEqual(expect.any(String));
+    expect(JSON.stringify(d)).not.toContain('GIZLI SUBE ADI');
     expect(JSON.stringify(d)).not.toMatch(/GIZLI SUBE|BASKA VAKA|GIZLI BELGE/);
   });
 });

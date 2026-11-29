@@ -149,6 +149,8 @@ export async function getNonconformity(tx: Tx, p: Principal, companyId: string, 
   const latestInitial = [...d.causes].reverse().find(c => c.stage === 'initial');
   const latestVerified = [...d.causes].reverse().find(c => c.stage === 'verified');
   const equipment = n.equipment_id ? (await tx.query(`SELECT id, name, type FROM equipment WHERE id = $1`, [n.equipment_id])).rows[0] : null;
+  // The branch by name: an outside verifier has no branch list of their own, yet must see which branch they are closing.
+  const siteName: string | null = (await tx.query(`SELECT name FROM sites WHERE id = $1`, [n.site_id])).rows[0]?.name ?? null;
   const task = n.task_id ? (await tx.query(`SELECT t.id, t.obligation_id, t.template_code, tt.title, tt.instructions, r.code AS rule_code FROM tasks t JOIN task_templates tt ON tt.id = t.template_id
      LEFT JOIN obligations o ON o.id = t.obligation_id LEFT JOIN rules r ON r.id = o.rule_id WHERE t.id = $1`, [n.task_id])).rows[0] : null;
   const services = (await tx.query(`SELECT r.id, r.title, r.status, r.category_code, j.status AS job_status FROM service_requests r
@@ -226,7 +228,7 @@ export async function getNonconformity(tx: Tx, p: Principal, companyId: string, 
     requiredSteps: n.risk_rationale.steps, closable: { ok: false },
     owner: n.owner_id ? { id: n.owner_id, name: owner?.display_name ?? null, active: !!owner?.active } : null,
     overdue: n.status !== 'closed' && !!n.due_at && new Date(n.due_at) < new Date(),
-    equipment, task,
+    equipment, task, site_name: siteName,
     flow: f,
     steps: d.steps, causes: d.causes, verifications: d.verifications, services, history, trainings, relatedTraining,
     actions: mappedActions,

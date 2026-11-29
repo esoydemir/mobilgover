@@ -144,6 +144,7 @@ export const DESK_CSS = `
 .gh-file figcaption{display:grid;gap:2px;padding:8px 12px;font-size:12.5px;background:var(--surface);border-bottom:1px solid var(--line);overflow-wrap:anywhere}.gh-file figcaption span{color:var(--ink2)}
 .gh-file-pages{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding:8px}.gh-file-pages img{width:100%;max-width:640px;align-self:center;height:auto;display:block;background:#fff;border:1px solid var(--line)}
 .gh-file-pages[data-zoom=true] img{width:240%;max-width:1200px;align-self:flex-start;flex:none}
+.gh-file-limit{margin:0;padding:7px 12px;font-size:12.5px;background:var(--warn-bg);color:var(--warn);border-bottom:1px solid var(--line)}
 .gh-file-foot{display:flex;flex-wrap:wrap;border-top:1px solid var(--line);background:var(--surface)}
 .gh-file-foot button{padding:8px 12px;font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer;color:var(--ink);background:none;border:0}
 @media (min-width:1100px){
