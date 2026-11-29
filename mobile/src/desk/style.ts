@@ -139,6 +139,8 @@ export const DESK_CSS = `
 .gh-ver-docs{display:flex;gap:12px;padding:12px 16px;flex:0 1 56%;min-height:170px;overflow:auto}
 .gh-ver>.gh-panel-scroll{min-height:120px}
 .gh-ver-docs>.gh-callout{align-self:flex-start;flex:1}
+.gh-ver-docs[data-stale=true]{flex-direction:column}.gh-ver-docs[data-stale=true]>.gh-callout{align-self:stretch;flex:none}.gh-ver-docs[data-stale=true]>.gh-file{flex:1 0 360px}
+.gh-scanline{margin:0;padding:5px 22px;font-size:12px;color:var(--ink2);border-bottom:1px solid var(--line)}
 .gh-files{display:flex;height:clamp(300px,52vh,620px);margin:12px 0}
 .gh-file{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column;min-width:0;min-height:0;flex:1 1 0}
 .gh-file figcaption{display:grid;gap:2px;padding:8px 12px;font-size:12.5px;background:var(--surface);border-bottom:1px solid var(--line);overflow-wrap:anywhere}.gh-file figcaption span{color:var(--ink2)}
@@ -148,12 +150,12 @@ export const DESK_CSS = `
 .gh-file-foot{display:flex;flex-wrap:wrap;border-top:1px solid var(--line);background:var(--surface)}
 .gh-file-foot button{padding:8px 12px;font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer;color:var(--ink);background:none;border:0}
 @media (min-width:1100px){
-  .gh-ver{display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,34%,400px);grid-template-rows:auto minmax(0,1fr) auto}
+  .gh-ver{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,37%,420px);grid-template-rows:auto minmax(0,1fr) auto}
   .gh-ver>.gh-panel-head{grid-column:1/-1;padding-top:14px!important;padding-right:56px}
   .gh-ver-docs{grid-column:1;grid-row:2/4;min-height:0}
   .gh-ver>.gh-panel-scroll{min-height:0;grid-column:2;grid-row:2;padding:0 16px 12px;border-left:1px solid var(--line)}
   .gh-ver>.gh-panel-scroll .gh-kv{grid-template-columns:90px minmax(0,1fr)}.gh-ver>.gh-panel-scroll .gh-hist li{grid-template-columns:minmax(0,1fr);gap:3px}
-  .gh-ver>.gh-actbar{grid-column:2;grid-row:3;max-height:none;padding:10px 16px;border-left:1px solid var(--line)}
+  .gh-ver>.gh-actbar{grid-column:2;grid-row:3;max-height:none;padding:8px 16px;gap:5px;border-left:1px solid var(--line)}.gh-ver>.gh-actbar .gh-field textarea{min-height:40px;height:44px}.gh-ver>.gh-actbar .gh-why{font-size:12px;margin-top:0;line-height:1.35}
 }
 .gh-state{padding:34px 22px;max-width:560px}
 .gh-state h2{margin:0 0 6px;font-size:16px}.gh-state p{margin:0 0 12px;color:var(--ink2)}

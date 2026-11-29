@@ -5,6 +5,8 @@ import { can, type Principal } from '../domain/permissions';
 import { ALLOWED_MIME } from '../storage/local';
 import { appendAudit } from './audit';
 import { notify, notifyUser, siteManagers } from './notifications';
+import { assertClean, scanError, scanStates } from './filescan';
+import { verificationHistory } from './verification-files';
 
 /*
  * Professional network and service marketplace.
@@ -103,22 +105,37 @@ export async function profileView(tx: Tx, profileId: string) {
   };
 }
 
-export async function submitVerification(tx: Tx, p: Principal, b: { kind: 'identity' | 'business_registration' | 'credential'; credentialType?: string | null; issuer: string; documentRef: string; scopeNote?: string | null; validUntil?: string | null }) {
+export async function submitVerification(tx: Tx, p: Principal, b: { kind: 'identity' | 'business_registration' | 'credential'; credentialType?: string | null; issuer: string; documentRef: string; scopeNote?: string | null; validUntil?: string | null; replacesId?: string | null }) {
   const pr = await ownProfile(tx, p);
   if (b.kind === 'credential' && !b.credentialType) throw invalid('Mesleki belge için belge türü gerekli.');
   if (b.kind !== 'credential' && b.credentialType) throw invalid('Belge türü yalnızca mesleki belgede kullanılır.');
+  // One open application per document: a wrong or newer file goes into that application as a new version.
+  await tx.query(`SELECT 1 FROM professional_profiles WHERE id = $1 FOR UPDATE`, [pr.id]);
+  const waiting = (await tx.query(`SELECT id, status FROM professional_verifications WHERE profile_id = $1 AND kind = $2 AND credential_type IS NOT DISTINCT FROM $3
+     AND lower(btrim(document_ref)) = lower(btrim($4)) AND status IN ('pending','changes_requested')`, [pr.id, b.kind, b.credentialType ?? null, b.documentRef])).rows[0];
+  if (waiting) throw new AppError(409, 'APPLICATION_OPEN', 'Bu belge numarasıyla açık bir başvurun var. Yeni başvuru açma; dosyayı o başvuruya yeni sürüm olarak ekle.', { id: waiting.id, status: waiting.status });
+  if (b.replacesId) {
+    const old = (await tx.query(`SELECT kind, credential_type, status FROM professional_verifications WHERE id = $1 AND profile_id = $2`, [b.replacesId, pr.id])).rows[0];
+    if (!old) throw notFound('Yerine geçilecek başvuru');
+    if (old.status !== 'verified' && old.status !== 'rejected') throw conflict('INVALID_STATE', 'Açık bir başvurunun yerine yeni başvuru açılmaz; ona yeni sürüm ekle.');
+    if (old.kind !== b.kind || old.credential_type !== (b.credentialType ?? null)) throw invalid('Yenilenen belge aynı türde olmalı.');
+  }
   const r = await tx.query<{ id: string }>(
-    `INSERT INTO professional_verifications (profile_id, kind, credential_type, issuer, document_ref, scope_note, valid_until) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-    [pr.id, b.kind, b.credentialType ?? null, b.issuer, b.documentRef, b.scopeNote ?? null, b.validUntil ?? null]);
-  await appendAudit(tx, { companyId: null, actorId: p.userId, eventType: 'pro.verification_submitted', entityType: 'professional_verification', entityId: r.rows[0]!.id, payload: { kind: b.kind, credentialType: b.credentialType ?? null } });
+    `INSERT INTO professional_verifications (profile_id, kind, credential_type, issuer, document_ref, scope_note, valid_until, replaces_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+    [pr.id, b.kind, b.credentialType ?? null, b.issuer, b.documentRef, b.scopeNote ?? null, b.validUntil ?? null, b.replacesId ?? null]);
+  await appendAudit(tx, { companyId: null, actorId: p.userId, eventType: 'pro.verification_submitted', entityType: 'professional_verification', entityId: r.rows[0]!.id,
+    payload: { kind: b.kind, credentialType: b.credentialType ?? null, replacesId: b.replacesId ?? null } });
   return { id: r.rows[0]!.id, status: 'pending' };
 }
 
 /** The expert's own submissions, with whether each one has its document file. */
 export async function ownSubmissions(tx: Tx, userId: string) {
-  return (await tx.query(
-    `SELECT v.id, v.kind, v.credential_type, v.issuer, v.document_ref, v.status, v.submitted_at, v.file_mime, v.file_size FROM professional_verifications v
-       JOIN professional_profiles pp ON pp.id = v.profile_id WHERE pp.user_id = $1 ORDER BY v.submitted_at DESC`, [userId])).rows;
+  const rows = (await tx.query(
+    `SELECT v.id, v.kind, v.credential_type, v.issuer, v.document_ref, v.valid_until, v.status, v.submitted_at, v.file_mime, v.file_size, v.file_sha256, v.replaces_id, v.checked_at
+       FROM professional_verifications v JOIN professional_profiles pp ON pp.id = v.profile_id WHERE pp.user_id = $1 ORDER BY v.submitted_at DESC`, [userId])).rows;
+  const history = await verificationHistory(tx, rows.map(r => r.id));
+  // The expert sees what was decided and why, not which member of staff decided.
+  return rows.map(r => { const h = history(r.id); return { ...r, versions: h.versions, decisions: h.decisions.map(({ decidedBy: _by, ...d }) => d) }; });
 }
 
 export async function requestAuthorization(tx: Tx, p: Principal, categoryCode: string) {
@@ -135,18 +152,38 @@ export async function requestAuthorization(tx: Tx, p: Principal, categoryCode: s
 
 // ── Marketplace review (platform) ──
 
-/** `fileSha256`, when sent, is the file the reviewer had on screen (null: none). A decision never lands on a record that changed under them. */
-export async function decideVerification(tx: Tx, p: Principal, id: string, b: { decision: 'verified' | 'rejected'; checkMethod: string; notes: string; fileSha256?: string | null }) {
+/**
+ * `fileSha256` is the version the reviewer had on screen (null: the application had no file). The decision is written for that
+ * version and no other: a newer upload, a file that has not passed the scan, or one the reviewer never opened refuses it.
+ */
+export async function decideVerification(tx: Tx, p: Principal, id: string, b: { decision: 'verified' | 'rejected' | 'changes_requested'; checkMethod: string; notes: string; fileSha256?: string | null }) {
   if (!isReviewer(p)) throw forbidden();
   const v = (await tx.query(`SELECT v.*, pp.user_id FROM professional_verifications v JOIN professional_profiles pp ON pp.id = v.profile_id WHERE v.id = $1 FOR UPDATE OF v`, [id])).rows[0];
   if (!v) throw notFound('Doğrulama');
-  if (v.status !== 'pending') throw conflict('INVALID_STATE', 'Bu doğrulama zaten sonuçlanmış.');
   if (v.user_id === p.userId) throw forbidden('Kendi belgeni doğrulayamazsın.');
-  if (b.fileSha256 !== undefined && b.fileSha256 !== v.file_sha256) throw conflict('FILE_CHANGED', 'Sen bakarken bu kaydın belge dosyası değişti. Dosyayı açıp yeniden karar ver.');
-  if (b.checkMethod.trim().length < 5) throw invalid('Nasıl kontrol edildiğini yaz (ör. "e-Devlet belge sorgusu").');
+  const version: number | null = v.file_sha256
+    ? (await tx.query(`SELECT version FROM professional_verification_files WHERE verification_id = $1 AND sha256 = $2`, [id, v.file_sha256])).rows[0]!.version : null;
+  if ((b.fileSha256 ?? null) !== (v.file_sha256 ?? null)) {
+    throw new AppError(409, 'FILE_CHANGED', version
+      ? `Ekrandaki dosya güncel değil: bu başvurunun güncel dosyası sürüm ${version}. Kararın kaydedilmedi. Güncel sürümü açıp yeniden karar ver.`
+      : 'Ekrandaki dosya bu başvurunun güncel dosyası değil. Kararın kaydedilmedi. Başvuruyu yeniden aç.', { currentVersion: version, currentSha256: v.file_sha256 });
+  }
+  if (v.status !== 'pending') throw conflict('INVALID_STATE', v.status === 'changes_requested' ? 'Bu başvuruda düzeltme istendi; uzmanın yeni sürümü bekleniyor.' : 'Bu doğrulama zaten sonuçlanmış.');
+  if (v.file_sha256) {
+    await assertClean(tx, v.file_sha256);
+    const seen = (await tx.query(`SELECT 1 FROM audit_events WHERE company_id IS NULL AND entity_type = 'professional_verification' AND entity_id = $1
+       AND event_type = 'pro.verification_file_opened' AND actor_id = $2 AND payload->>'sha256' = $3 LIMIT 1`, [id, p.userId, v.file_sha256])).rowCount;
+    if (!seen) throw conflict('FILE_NOT_OPENED', `Karardan önce güncel dosyayı (sürüm ${version}) aç.`);
+  }
+  if (b.decision === 'changes_requested') {
+    if (b.notes.trim().length < 10) throw invalid('Uzmanın neyi düzeltmesi gerektiğini yaz (en az bir cümle).');
+  } else if (b.checkMethod.trim().length < 5) throw invalid('Nasıl kontrol edildiğini yaz (ör. "e-Devlet belge sorgusu").');
   await tx.query(`UPDATE professional_verifications SET status = $2, check_method = $3, notes = $4, checked_by = $5, checked_at = now() WHERE id = $1`,
-    [id, b.decision, b.checkMethod, b.notes, p.userId]);
-  await appendAudit(tx, { companyId: null, actorId: p.userId, eventType: 'pro.verification_decided', entityType: 'professional_verification', entityId: id, payload: { decision: b.decision, kind: v.kind, fileSha256: v.file_sha256 } });
+    [id, b.decision, b.checkMethod.trim() || null, b.notes, p.userId]);
+  await tx.query(`INSERT INTO professional_verification_decisions (verification_id, file_version, file_sha256, decision, check_method, notes, decided_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    [id, version, v.file_sha256, b.decision, b.checkMethod.trim() || null, b.notes, p.userId]);
+  await appendAudit(tx, { companyId: null, actorId: p.userId, eventType: 'pro.verification_decided', entityType: 'professional_verification', entityId: id,
+    payload: { decision: b.decision, kind: v.kind, fileSha256: v.file_sha256, fileVersion: version } });
 }
 
 /**
@@ -177,9 +214,11 @@ export async function decideAuthorization(tx: Tx, p: Principal, id: string, b: {
     if (cap && b.validUntil > cap) throw new AppError(422, 'VALIDITY_EXCEEDS_CREDENTIAL', `Onay, dayandığı belgenin bitişinden (${cap}) sonra bitemez.`, { cap });
   }
   const validUntil = b.decision === 'approved' ? b.validUntil! : null;
+  // The documents the approval rests on, by exact file: a later renewal does not move under it.
+  const basisFiles = basis.length ? (await tx.query(`SELECT id, file_sha256 AS "fileSha256" FROM professional_verifications WHERE id = ANY($1::uuid[])`, [basis])).rows : [];
   await tx.query(`UPDATE service_authorizations SET status = $2, reason = $3, decided_by = $4, decided_at = now(), basis_verification_ids = $5, valid_until = $6 WHERE id = $1`,
     [id, b.decision, b.reason, p.userId, basis, validUntil]);
-  await appendAudit(tx, { companyId: null, actorId: p.userId, eventType: 'pro.authorization_decided', entityType: 'service_authorization', entityId: id, payload: { decision: b.decision, category: a.category_code, basis, validUntil } });
+  await appendAudit(tx, { companyId: null, actorId: p.userId, eventType: 'pro.authorization_decided', entityType: 'service_authorization', entityId: id, payload: { decision: b.decision, category: a.category_code, basis, basisFiles, validUntil } });
 }
 
 export async function reviewQueue(tx: Tx, p: Principal) {
@@ -191,12 +230,35 @@ export async function reviewQueue(tx: Tx, p: Principal) {
        JOIN professional_profiles pp ON pp.id = a.profile_id JOIN service_categories c ON c.code = a.category_code WHERE a.status = 'pending' ORDER BY a.requested_at`)).rows;
   // Context a reviewer needs next to the decision: the same expert's other submissions (each submission is its own record; there is no document version number) and,
   // for a category request, the state of the expert's documents it can rest on.
-  const docs = (await tx.query(`SELECT id, profile_id, kind, credential_type, issuer, document_ref, valid_until, status, submitted_at, checked_at, file_mime, file_size, file_sha256 FROM professional_verifications
-     WHERE profile_id = ANY($1::uuid[]) ORDER BY submitted_at DESC`, [[...new Set([...verifications, ...authorizations].map((r: any) => r.profile_id))]])).rows;
-  const of = (r: any) => docs.filter((d: any) => d.profile_id === r.profile_id);
+  const docs = (await tx.query(`SELECT id, profile_id, kind, credential_type, issuer, document_ref, valid_until, status, submitted_at, checked_at, file_mime, file_size, file_sha256, replaces_id
+     FROM professional_verifications WHERE profile_id = ANY($1::uuid[]) ORDER BY submitted_at DESC`, [[...new Set([...verifications, ...authorizations].map((r: any) => r.profile_id))]])).rows;
+  const history = await verificationHistory(tx, [...new Set([...docs, ...verifications].map((d: any) => d.id as string))]);
+  const scan = await scanStates(tx, [...docs, ...verifications].map((d: any) => d.file_sha256));
+  const full = (d: any) => ({ ...d, ...history(d.id), file_scan: scan(d.file_sha256) });
+  const of = (r: any) => docs.filter((d: any) => d.profile_id === r.profile_id).map(full);
   // The storage key is internal; a file is reached only through its own route.
-  return { verifications: verifications.map(({ file_storage_key: _key, ...v }: any) => ({ ...v, profile_documents: of(v).filter((d: any) => d.id !== v.id) })),
+  return { verifications: verifications.map(({ file_storage_key: _key, ...v }: any) => ({ ...full(v), profile_documents: of(v).filter((d: any) => d.id !== v.id) })),
     authorizations: authorizations.map((a: any) => ({ ...a, profile_documents: of(a) })) };
+}
+
+/** One application as it can be read back later: every version, and who decided what on which of them. */
+export async function verificationRecord(tx: Tx, p: Principal, id: string) {
+  if (!isReviewer(p)) throw forbidden();
+  const v = (await tx.query(`SELECT v.id, v.profile_id, pp.display_name, v.kind, v.credential_type, v.issuer, v.document_ref, v.scope_note, v.valid_until, v.status, v.submitted_at,
+       v.file_mime, v.file_size, v.file_sha256, v.replaces_id FROM professional_verifications v JOIN professional_profiles pp ON pp.id = v.profile_id WHERE v.id = $1`, [id])).rows[0];
+  if (!v) throw notFound('Doğrulama');
+  const history = await verificationHistory(tx, [id, ...(v.replaces_id ? [v.replaces_id as string] : [])]);
+  const scan = await scanStates(tx, [v.file_sha256]);
+  return { ...v, file_scan: scan(v.file_sha256), ...history(id), replaces: v.replaces_id ? { id: v.replaces_id as string, ...history(v.replaces_id) } : null };
+}
+
+/** The newest decisions, so a decided application can be reopened. */
+export async function recentDecisions(tx: Tx, p: Principal) {
+  if (!isReviewer(p)) throw forbidden();
+  return (await tx.query(`SELECT d.id, d.verification_id AS "verificationId", pp.display_name AS expert, v.kind, v.credential_type AS "credentialType", v.document_ref AS "documentRef",
+       d.decision, d.file_version AS "fileVersion", d.decided_at AS "decidedAt", u.display_name AS "decidedBy"
+     FROM professional_verification_decisions d JOIN professional_verifications v ON v.id = d.verification_id JOIN professional_profiles pp ON pp.id = v.profile_id
+     JOIN users u ON u.id = d.decided_by ORDER BY d.decided_at DESC LIMIT 50`)).rows;
 }
 
 // ── Business: requests, quotes, jobs ──
@@ -421,6 +483,13 @@ export async function acceptJob(tx: Tx, p: Principal, companyId: string, jobId: 
   if (!j || !can(p, 'service.request', { companyId, siteId: j.site_id }).ok) throw notFound('Hizmet işi');
   if (j.status !== 'report_submitted') throw conflict('REPORT_MISSING', 'Teslim kabulü için önce uzmanın (yeni) hizmet raporu gelmeli.');
   if (b.note.trim().length < (b.accept ? 5 : 10)) throw invalid(b.accept ? 'Kabul için kısa bir not yaz.' : 'Revizyon için neyin eksik olduğunu yaz (en az bir cümle).');
+  // Accepting a delivery decides on its report file; asking for a new report stays possible so a blocked file is never a dead end.
+  const reportFile = (await tx.query(`SELECT e.sha256 FROM service_job_reports sr JOIN evidence e ON e.document_version_id = sr.document_version_id AND e.status = 'stored'
+     WHERE sr.job_id = $1 AND sr.version = (SELECT max(version) FROM service_job_reports WHERE job_id = $1) ORDER BY e.created_at DESC LIMIT 1`, [jobId])).rows[0];
+  if (reportFile) {
+    const state = (await scanStates(tx, [reportFile.sha256]))(reportFile.sha256)!;
+    if (state.status === 'pending' || (state.status === 'blocked' && b.accept)) throw scanError(state);
+  }
   const status = b.accept ? 'accepted' : 'revision_requested';
   await tx.query(`UPDATE service_jobs SET status = $2, accepted_by = $3, accepted_at = now(), business_note = $4 WHERE id = $1`, [jobId, status, p.userId, b.note.trim()]);
   await tx.query(`UPDATE service_job_reports SET decision = $2, decision_note = $3, decided_by = $4, decided_at = now()

@@ -7,6 +7,7 @@ import { useApi } from '../api/useApi';
 import { Screen } from '../components/Screen';
 import { ErrorBox, ExampleBadge, Field, SectionLabel } from '../components/states';
 import { Card, FilterChip, GhostButton, PrimaryButton, shortWhy } from '../components/ui';
+import { fmtDate } from './dates';
 import { credentialLabel } from './labels';
 import { fileError, openFile, verificationFilePath } from './files';
 import { MarketOps } from './ServiceExtras';
@@ -18,7 +19,7 @@ import { C, tint, type } from '../theme';
 
 type RuleVersion = { id: string; code: string; version: number; status: string; kind: string; is_example: boolean; obligation_title: string; required_review_areas: string[]; pendingAreaReviews: string[]; pendingAreaAccess?: { area: string; canReview: boolean; reviewers: string[]; waiting: string | null; note: string }[]; status_reason?: string | null };
 type Queue = {
-  verifications: { id: string; display_name: string; kind: string; credential_type: string | null; issuer: string; document_ref: string; valid_until: string | null; file_mime: string | null; file_sha256: string | null }[];
+  verifications: { id: string; display_name: string; kind: string; credential_type: string | null; issuer: string; document_ref: string; valid_until: string | null; file_scan: { status: string; message: string | null } | null; file_mime: string | null; file_sha256: string | null }[];
   authorizations: { id: string; display_name: string; category_name: string; required_credentials: string[] }[];
 };
 
@@ -133,7 +134,8 @@ export function AdminLegacy({ rulesOnly = false }: { rulesOnly?: boolean }) {
           {(only === 'authorizations' ? [] : queue.data?.verifications ?? []).map(v => (
             <Card key={v.id} style={{ gap: 6 }}>
               <Text style={type(13.5, 600)}>{v.display_name} · {v.kind === 'identity' ? 'Kimlik' : v.kind === 'credential' ? credentialLabel(v.credential_type ?? '') : 'İşletme kaydı'}</Text>
-              <Text style={type(12, 400, { color: C.t2 })}>{v.issuer} · {v.document_ref}{v.valid_until ? ` · ${v.valid_until}'e kadar` : ''}</Text>
+              <Text style={type(12, 400, { color: C.t2 })}>{v.issuer} · {v.document_ref}{v.valid_until ? ` · ${fmtDate(v.valid_until)} tarihine kadar` : ''}</Text>
+              {v.file_scan?.message ? <Text testID="ver-scan-why" style={type(12, 500, { color: v.file_scan.status === 'blocked' ? C.crit : C.warn, lh: 1.45 })}>{v.file_scan.message}</Text> : null}
               {v.file_mime ? <GhostButton testID="ver-file-open" label="Belge dosyasını aç" height={38} size={12} style={{ alignSelf: 'flex-start' }}
                 onPress={() => { openFile(token, verificationFilePath(v.id, 'reviewer'), v.id, { name: `belge.${v.file_mime === 'application/pdf' ? 'pdf' : v.file_mime === 'image/png' ? 'png' : 'jpg'}` }).catch(e => showToast('Dosya açılamadı', fileError(e))); }} />
                 : <Text testID="ver-nofile" style={type(12, 500, { color: C.warn, lh: 1.45 })}>Belge dosyası eklenmemiş; yalnız yazılan alanlar görünüyor.</Text>}

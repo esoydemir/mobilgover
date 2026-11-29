@@ -47,10 +47,17 @@ describe('verification document files', () => {
     expect((await client(env, pro).get('/pro/verifications')).body[0]).toMatchObject({ id, file_mime: 'application/pdf', file_size: doc.length });
   });
 
-  it('sending the same file again records nothing twice; a different file never replaces it', async () => {
+  it('sending the same file again records nothing twice; a different file is a new version and the earlier one is kept', async () => {
     expect((await upload(pro, id, doc)).status).toBe(200);
     expect(await events(id, 'pro.verification_file_stored')).toBe(1);
-    expect((await upload(pro, id, pdf('kimlik-2'))).body.error.code).toBe('FILE_ALREADY_ATTACHED');
+    const rec = await submit('K-surum');
+    await upload(pro, rec, pdf('surum-1'));
+    expect((await upload(pro, rec, pdf('surum-2'))).body).toMatchObject({ status: 'stored', version: 2 });
+    expect((await upload(pro, rec, pdf('surum-1'))).body.error.code).toBe('FILE_ALREADY_ATTACHED');
+    const old = await client(env, pro).get(`/pro/verifications/${rec}/content?v=${sha(pdf('surum-1'))}`);
+    expect(old.headers['x-content-sha256']).toBe(sha(pdf('surum-1')));
+    const kept = (await env.ownerDb.query(`SELECT version, sha256 FROM professional_verification_files WHERE verification_id = $1 ORDER BY version`, [rec])).rows;
+    expect(kept).toEqual([{ version: 1, sha256: sha(pdf('surum-1')) }, { version: 2, sha256: sha(pdf('surum-2')) }]);
     await expect(env.ownerDb.query(`UPDATE professional_verifications SET file_sha256 = $2 WHERE id = $1`, [id, sha(pdf('x'))])).rejects.toThrow(/immutable/);
   });
 
@@ -97,6 +104,8 @@ describe('verification document files', () => {
     const decide = (fileSha256: string | null) => reviewer().post(`/admin/marketplace/verifications/${late}/decide`, { decision: 'verified', checkMethod: 'belge dosyası incelendi', fileSha256 });
     await upload(pro, late, pdf('geç'));
     expect((await decide(null)).body.error.code).toBe('FILE_CHANGED');
+    expect((await decide(sha(pdf('geç')))).body.error.code).toBe('FILE_NOT_OPENED');
+    expect((await reviewer().get(`/admin/marketplace/verifications/${late}/content`)).status).toBe(200);
     expect((await decide(sha(pdf('geç')))).status).toBe(200);
   });
 

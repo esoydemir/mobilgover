@@ -4,6 +4,7 @@ import { can, type Principal } from '../domain/permissions';
 import { contentMatchesMime, sha256Hex, type EvidenceStore } from '../storage/local';
 import { appendAudit } from './audit';
 import { canReadDoc } from './documents';
+import { assertClean, enqueueScan } from './filescan';
 
 /**
  * Second half of an upload. The bytes are hashed on the server; only a match
@@ -49,6 +50,7 @@ export async function uploadContent(db: Db, store: EvidenceStore, p: Principal, 
         WHERE id = $1 AND company_id = $2 AND status = 'pending_upload' RETURNING status`,
       [evidenceId, companyId, rejection ? 'rejected' : 'stored', actual, rejection ? null : key, rejection]);
     if (!upd.rowCount) throw conflict('EVIDENCE_NOT_PENDING', 'Kanıt aynı anda başka bir yüklemeyle güncellendi.');
+    if (!rejection) await enqueueScan(tx, actual, key);
     await appendAudit(tx, { companyId, actorId: p.userId, eventType: rejection ? 'evidence.rejected' : 'evidence.stored', entityType: 'evidence',
       entityId: evidenceId, payload: { sha256: actual, size: bytes.length, reason: rejection } });
   });
@@ -105,6 +107,8 @@ export async function readContent(db: Db, store: EvidenceStore, p: Principal, co
       ok = cases.some(c => can(p, 'ncr.verify_close', { companyId, siteId: c.site_id, recordId: c.id }).ok);
     }
     if (!ok) throw notFound('Kanıt');
+    // After the access check: only someone allowed to see the file learns why it is closed.
+    if (r.status === 'stored' && r.storage_key) await assertClean(tx, r.sha256);
     return r;
   });
   if (ev.status !== 'stored' || !ev.storage_key) throw conflict('EVIDENCE_NOT_STORED', 'Bu kanıtın dosyası yok (yüklenmedi ya da reddedildi).');

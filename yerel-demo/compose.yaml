@@ -63,17 +63,32 @@ services:
       BACKUP_TARGET_DIR: /var/lib/goverhub/yedek
       BACKUP_ENCRYPTION_KEY_FILE: /var/lib/goverhub/ayar/yedek.key
       BACKUP_STATUS_FILE: /var/lib/goverhub/ayar/yedek-durum.json
+      # Yüklenen dosyalar bu motor "temiz" demeden açılmaz, indirilmez, okunmaz ve üzerlerinde karar verilmez.
+      # Motor kapalıysa dosyalar beklemede kalır; uygulama çalışmaya devam eder (bilerek depends_on yok).
+      SCANNER_ADDRESS: tarama:3310
     volumes:
       - kanit:/var/lib/goverhub/kanit
       - ayar:/var/lib/goverhub/ayar
       - yedek:/var/lib/goverhub/yedek
-    networks: [veri, web]
+    networks: [veri, web, tarama]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 5s
       timeout: 5s
       retries: 60
       start_period: 20s
+
+  # Yerel zararlı yazılım tarayıcısı (ClamAV). Dosyalar yalnız bu bilgisayardaki bu kapsayıcıya gider; porta yayınlanmaz.
+  # İnternetten yalnız imza güncellemesi indirir (freshclam, günde bir); dışarıya dosya göndermez. Bellek: yaklaşık 1–1,5 GB,
+  # imza yenilenirken kısa süre iki katı.
+  tarama:
+    image: clamav/clamav:1.4
+    restart: unless-stopped
+    environment:
+      CLAMAV_NO_MILTERD: "true"
+    volumes:
+      - tarama_imza:/var/lib/clamav
+    networks: [tarama]
 
   proxy:
     build: { context: .., dockerfile: yerel-demo/Dockerfile, target: proxy }
@@ -121,6 +136,8 @@ networks:
   web:
     ipam:
       config: [{ subnet: 172.30.51.0/24 }]
+  # Uygulama ile tarayıcı. Tarayıcı veritabanına ve vekile ulaşamaz; imza güncellemesi için internete çıkar.
+  tarama: {}
   # Tünel ile kapı arasındaki ağ.
   tunel: {}
 
@@ -130,3 +147,4 @@ volumes:
   ayar:
   yedek:
   kapi:
+  tarama_imza:

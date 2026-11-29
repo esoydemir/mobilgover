@@ -189,6 +189,11 @@ function Durum {
   $calisan = (& docker @Compose --profile tunel ps --status running --services 2>$null | Out-String)
   if ($calisan -match '(?m)^tunnel\s*$') { $url = Tunel-Adresi }
   if ($url) { Yaz "Tünel: açık -> $url (davet bağlantısı tunel-ac.cmd çıktısında)" Green } else { Yaz 'Tünel: kapalı' }
+  if (Uygulama-Calisiyor) {
+    Baslik 'Dosya taraması'
+    & docker @Compose exec -T app node node_modules/tsx/dist/cli.mjs src/ops/cli.ts scan-status
+    if ($LASTEXITCODE -ne 0) { Yaz 'Yüklenen dosyalar tarama hazır olana kadar beklemede kalır (docker compose up -d tarama).' Yellow }
+  }
 }
 
 switch ($Komut) {

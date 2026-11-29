@@ -1,3 +1,7 @@
+import { scannerConfig } from '../config';
+import { Db } from '../db/pool';
+import { ClamdScanner, FileScans } from '../services/filescan';
+import { LocalStore } from '../storage/local';
 import { checkKey, checkRestored, createBackup, listBackups, restoreBackup, verifyBackup, type Report } from './backup';
 import { loadBackupKey } from './crypto';
 import { notifyAll, WebhookNotifier, type Notifier } from './notify';
@@ -14,6 +18,7 @@ import { assertSeparate, DirTarget } from './target';
  *   npm run check:integrity            audit chains + evidence files of this environment
  *   npm run backup:scheduled           every 30 min: backup → verify → mark usable → prune → integrity
  *   npm run backup:watchdog            every 5 min, preferably elsewhere: age of the last usable backup
+ *   npm run scan:status                file scan engine, signature data and waiting files
  */
 const [cmd, a1, a2] = process.argv.slice(2);
 const env = (k: string) => { const v = process.env[k]; if (!v) throw new Error(`${k} tanımlı değil`); return v; };
@@ -28,7 +33,16 @@ const notifiers = (): Notifier[] => (process.env.ALERT_WEBHOOK_URL ? [new Webhoo
 const newest = async () => { const ids = await listBackups(target()); if (!ids.length) throw new Error('Hedefte yedek yok.'); return ids.at(-1)!; };
 const num = (k: string, d: number) => Number(process.env[k] ?? d);
 
-if (cmd === 'backup') {
+if (cmd === 'scan-status') {
+  const db = Db.connect(env('DATABASE_URL'));
+  try {
+    const cfg = scannerConfig(process.env.SCANNER_ADDRESS, process.env.SCAN_TIMEOUT_MS);
+    const s = await new FileScans(db, new LocalStore(env('EVIDENCE_DIR')), cfg ? new ClamdScanner(cfg.host, cfg.port, cfg.timeoutMs) : null).status();
+    console.log(s.engine.ready ? `Tarama motoru: HAZIR · ${s.engine.engine} · imza ${s.engine.signatureVersion} (${s.engine.signatureDate?.slice(0, 10) ?? 'tarih okunamadı'})` : `Tarama motoru: HAZIR DEĞİL · ${s.engine.message}`);
+    console.log(`Dosyalar: bekleyen ${s.files.pending} · temiz ${s.files.clean} · engellenen ${s.files.blocked}${s.files.oldestPendingAt ? ` · en eski bekleyen ${s.files.oldestPendingAt}` : ''}`);
+    process.exitCode = s.engine.ready ? 0 : 1;
+  } finally { await db.close(); }
+} else if (cmd === 'backup') {
   const k = await key();
   // Same lock as the scheduled job: a manual backup never runs alongside pruning.
   const r = await withLock((process.env.BACKUP_STATUS_FILE ?? './var/backup-status.json') + '.lock', 2 * 3_600_000, async () => {

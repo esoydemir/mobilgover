@@ -100,7 +100,18 @@ export async function openEvidence(token: string | null, companyId: string, evid
 /** The document an expert attached to a verification record: the expert opens it on /pro, a reviewer on /admin/marketplace. */
 export const verificationFilePath = (id: string, as: 'owner' | 'reviewer') => `${as === 'owner' ? '/pro' : '/admin/marketplace'}/verifications/${id}/content`;
 export async function uploadVerificationBytes(token: string | null, id: string, f: Picked) {
-  return api('PUT', `/pro/verifications/${id}/content?sha256=${f.sha256}`, { token, bytes: { data: f.bytes, mime: f.mime } });
+  return api('PUT', `/pro/verifications/${id}/content?sha256=${f.sha256}&name=${encodeURIComponent(f.name)}`, { token, bytes: { data: f.bytes, mime: f.mime } });
+}
+
+/** Why a file did not come: the server's own sentence when it gave one (a waiting or blocked scan says who can act). */
+async function refusal(res: Response, fallback: string) {
+  if (res.status === 404 || res.status === 403) return 'Dosyayı görme yetkin yok ya da dosya yok.';
+  try { return ((await res.json()) as { error?: { message?: string } }).error?.message ?? fallback; } catch { return fallback; }
+}
+/** The same for a phone download, where the error body was written to the destination file. */
+async function refusalFile(uri: string, status: number, fallback: string) {
+  if (status === 404 || status === 403) return 'Dosyayı görme yetkin yok ya da dosya yok.';
+  try { return (JSON.parse(await LegacyFS.readAsStringAsync(uri)) as { error?: { message?: string } }).error?.message ?? fallback; } catch { return fallback; }
 }
 
 export async function openFile(token: string | null, path: string, id: string, opts: { download?: boolean; name?: string } = {}) {
@@ -108,7 +119,7 @@ export async function openFile(token: string | null, path: string, id: string, o
   const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
   if (Platform.OS === 'web') {
     const res = await fetch(url, { headers });
-    if (!res.ok) throw new Error(res.status === 404 ? 'Dosyayı görme yetkin yok ya da dosya yok.' : 'Dosya açılamadı.');
+    if (!res.ok) throw new Error(await refusal(res, 'Dosya açılamadı.'));
     const blobUrl = URL.createObjectURL(await res.blob());
     if (opts.download) {
       const a = document.createElement('a');
@@ -127,7 +138,7 @@ export async function openFile(token: string | null, path: string, id: string, o
   const ext = (opts.name?.match(/\.[a-z0-9]+$/i)?.[0]) ?? '';
   const dest = `${LegacyFS.cacheDirectory}goverhub-${id}${ext}`;
   const r = await LegacyFS.downloadAsync(url, dest, { headers });
-  if (r.status !== 200) throw new Error(r.status === 404 ? 'Dosyayı görme yetkin yok ya da dosya yok.' : 'Dosya indirilemedi.');
+  if (r.status !== 200) throw new Error(await refusalFile(r.uri, r.status, 'Dosya indirilemedi.'));
   if (!(await Sharing.isAvailableAsync())) throw new Error('Bu cihazda dosya açma/paylaşma kullanılamıyor.');
   await Sharing.shareAsync(r.uri, { mimeType: r.headers['content-type'] ?? r.headers['Content-Type'], dialogTitle: opts.name ?? 'Belge' });
 }
@@ -146,7 +157,7 @@ export async function fetchFileUri(token: string | null, path: string, id = 'bel
   if (Platform.OS === 'web') {
     let res: Response;
     try { res = await fetch(url, { headers }); } catch { throw new Error('Bağlantı yok; dosya yüklenemedi.'); }
-    if (!res.ok) throw new Error(res.status === 404 || res.status === 403 ? 'Dosyayı görme yetkin yok ya da dosya yok.' : 'Dosya yüklenemedi.');
+    if (!res.ok) throw new Error(await refusal(res, 'Dosya yüklenemedi.'));
     const blob = await res.blob();
     if (!blob.size) throw new Error('Dosya boş geldi.');
     const uri = URL.createObjectURL(blob);
@@ -155,7 +166,7 @@ export async function fetchFileUri(token: string | null, path: string, id = 'bel
   const dest = `${LegacyFS.cacheDirectory}goverhub-${id}`;
   let r;
   try { r = await LegacyFS.downloadAsync(url, dest, { headers }); } catch { throw new Error('Bağlantı yok; dosya yüklenemedi.'); }
-  if (r.status !== 200) throw new Error(r.status === 404 || r.status === 403 ? 'Dosyayı görme yetkin yok ya da dosya yok.' : 'Dosya yüklenemedi.');
+  if (r.status !== 200) throw new Error(await refusalFile(r.uri, r.status, 'Dosya yüklenemedi.'));
   return { uri: r.uri, mime: r.headers['content-type'] ?? r.headers['Content-Type'] ?? '', release: () => {} };
 }
 

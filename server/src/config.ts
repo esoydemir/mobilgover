@@ -35,6 +35,7 @@ export type Config = {
   trustProxy: string[];
   /** Optional language model for the assistant (LLM_BASE_URL + LLM_MODEL); null = answers from the sources alone. */
   llm: LlmConfig | null;
+  scanner: { host: string; port: number; timeoutMs: number } | null;
   /** Address the API listens on. Loopback in pilot: only the reverse proxy on the same server reaches it. */
   host: string;
 };
@@ -58,6 +59,7 @@ export function loadConfig(): Config {
     trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
     host: listenHost(process.env.HOST, demoMode),
     llm: llmConfigFromEnv(),
+    scanner: scannerConfig(process.env.SCANNER_ADDRESS, process.env.SCAN_TIMEOUT_MS),
   };
 }
 
@@ -106,6 +108,17 @@ export function parseTrustProxy(raw: string | undefined): string[] {
     if (/^0\.0\.0\.0\/0$|^::\/0$/.test(v)) throw new Error('TRUST_PROXY bütün adreslere güvenemez.');
   }
   return list;
+}
+
+/** The local malware scan engine (clamd) as host:port. Without it uploaded files are stored but stay closed. */
+export function scannerConfig(address: string | undefined, timeout: string | undefined): { host: string; port: number; timeoutMs: number } | null {
+  const raw = (address ?? '').trim();
+  if (!raw) return null;
+  const m = /^([A-Za-z0-9._-]+):(\d{1,5})$/.exec(raw);
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 65535) throw new Error(`SCANNER_ADDRESS ana-bilgisayar:port biçiminde olmalı (ör. tarama:3310); verilen: ${raw}`);
+  const timeoutMs = Number(timeout || 60_000);
+  if (!Number.isFinite(timeoutMs) || timeoutMs < 100) throw new Error('SCAN_TIMEOUT_MS en az 100 olmalı.');
+  return { host: m[1]!, port: Number(m[2]), timeoutMs };
 }
 
 const LOOPBACK = ['127.0.0.1', '::1', 'localhost'];
