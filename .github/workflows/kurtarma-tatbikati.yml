@@ -38,7 +38,8 @@ jobs:
         run: |
           set -eu
           node kurtarma/disa-aktar.mjs --proje goverhub-demo --yedek-hedef "$RUNNER_TEMP/aktarim/yedek" --anahtar-hedef "$RUNNER_TEMP/aktarim/anahtar"
-          cat /etc/machine-id > "$RUNNER_TEMP/aktarim/kaynak-makine.txt"
+          # /etc/machine-id GitHub imajında sabittir; her açılışta değişen kimlik kullanılır.
+          cat /proc/sys/kernel/random/boot_id > "$RUNNER_TEMP/aktarim/kaynak-makine.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: tatbikat-aktarimi
@@ -65,7 +66,9 @@ jobs:
       - name: Hedef, kaynaktan farklı bir makine
         run: |
           set -eu
-          echo "kaynak $(cut -c1-8 "$RUNNER_TEMP/aktarim/kaynak-makine.txt") · hedef $(cut -c1-8 /etc/machine-id)"
+          kaynak=$(cat "$RUNNER_TEMP/aktarim/kaynak-makine.txt"); hedef=$(cat /proc/sys/kernel/random/boot_id)
+          echo "açılış kimliği: kaynak ${kaynak%%-*} · hedef ${hedef%%-*} · çalıştırıcı $RUNNER_NAME"
+          [ -n "$kaynak" ] && [ "$kaynak" != "$hedef" ] || { echo "::error::Hedef, kaynakla aynı makine"; exit 1; }
           echo "hedefte hazır GoverHub imajı: $(docker image ls --format '{{.Repository}}' | grep -c goverhub || true) · birimi: $(docker volume ls -q | grep -c goverhub || true)"
           [ "$(docker volume ls -q | grep -c goverhub || true)" = 0 ]
       - name: Kurtar ve doğrula
