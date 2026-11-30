@@ -1,10 +1,12 @@
 // Tatbikat için SENTETİK kayıt üretir (yalnız demo kipi): limit dışı ölçümle açılan bir vaka ve fotoğrafı,
 // iki dosya sürümü olan ve ikinci sürümü karara bağlanmış bir uzman belgesi. Beklenen kimlik ve özetleri yazar.
-//   node ornek-veri.mjs http://127.0.0.1:8080 <beklenen.json>
+//   node ornek-veri.mjs http://127.0.0.1:8080 <beklenen.json> [yalniz-belge]
 import { createHash, randomBytes } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 
-const [adres = 'http://127.0.0.1:8080', cikti = 'beklenen.json'] = process.argv.slice(2);
+const [adres = 'http://127.0.0.1:8080', cikti = 'beklenen.json', kip] = process.argv.slice(2);
+mkdirSync(path.dirname(path.resolve(cikti)), { recursive: true });
 const base = `${adres.replace(/\/$/, '')}/api`;
 const sha = b => createHash('sha256').update(b).digest('hex');
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -46,27 +48,30 @@ for (let i = 0; ; i++) {
 }
 
 // ── Vaka: sahibin işletmesinde sıcaklık görevi, limit dışı ölçüm ve fotoğraf ──
-const owner = await login('sahip@demo.goverhub.test');
-const companies = await api('GET', '/companies', { token: owner });
-const co = companies[0].id;
-const listed = await api('GET', `/companies/${co}/tasks`, { token: owner });
-let task, req;
-for (const t of (Array.isArray(listed) ? listed : listed.tasks ?? listed.items ?? [])) {
-  if (t.status !== 'open') continue;
-  const d = await api('GET', `/companies/${co}/tasks/${t.id}`, { token: owner });
-  req = d.requirements?.find(r => r.kind === 'measurement' && r.quantity === 'temperature');
-  if (req) { task = t.id; break; }
-}
-if (!task) throw new Error('açık sıcaklık görevi bulunamadı');
-await api('POST', `/companies/${co}/tasks/${task}/measurements`, { token: owner, json: { quantity: 'temperature', value: 9, unit: req.unit ?? '°C', measuredAt: new Date().toISOString() } });
-const photo = jpeg(run);
-const ev = await api('POST', `/companies/${co}/tasks/${task}/evidence`, { token: owner, json: { kind: 'photo', mime: 'image/jpeg', sha256: sha(photo), sizeBytes: photo.length } });
-await api('PUT', `/companies/${co}/evidence/${ev.id}/content`, { token: owner, bytes: photo, mime: 'image/jpeg' });
-await api('POST', `/companies/${co}/tasks/${task}/evidence`, { token: owner, json: { kind: 'note', text: 'Sentetik tatbikat: dolap limit dışında ölçüldü.' } });
-await api('POST', `/companies/${co}/tasks/${task}/complete`, { token: owner, json: {} });
-const ncrs = await api('GET', `/companies/${co}/nonconformities`, { token: owner });
-const ncr = (Array.isArray(ncrs) ? ncrs : ncrs.items ?? ncrs.nonconformities).find(n => n.task_id === task || n.taskId === task);
-if (!ncr) throw new Error('limit dışı sonuçla tamamlanan görevden vaka açılmadı');
+const vakaKaydi = kip === 'yalniz-belge' ? {} : await (async () => {
+  const owner = await login('sahip@demo.goverhub.test');
+  const companies = await api('GET', '/companies', { token: owner });
+  const co = companies[0].id;
+  const listed = await api('GET', `/companies/${co}/tasks`, { token: owner });
+  let task, req;
+  for (const t of (Array.isArray(listed) ? listed : listed.tasks ?? listed.items ?? [])) {
+    if (t.status !== 'open') continue;
+    const d = await api('GET', `/companies/${co}/tasks/${t.id}`, { token: owner });
+    req = d.requirements?.find(r => r.kind === 'measurement' && r.quantity === 'temperature');
+    if (req) { task = t.id; break; }
+  }
+  if (!task) throw new Error('açık sıcaklık görevi bulunamadı');
+  await api('POST', `/companies/${co}/tasks/${task}/measurements`, { token: owner, json: { quantity: 'temperature', value: 9, unit: req.unit ?? '°C', measuredAt: new Date().toISOString() } });
+  const photo = jpeg(run);
+  const ev = await api('POST', `/companies/${co}/tasks/${task}/evidence`, { token: owner, json: { kind: 'photo', mime: 'image/jpeg', sha256: sha(photo), sizeBytes: photo.length } });
+  await api('PUT', `/companies/${co}/evidence/${ev.id}/content`, { token: owner, bytes: photo, mime: 'image/jpeg' });
+  await api('POST', `/companies/${co}/tasks/${task}/evidence`, { token: owner, json: { kind: 'note', text: 'Sentetik tatbikat: dolap limit dışında ölçüldü.' } });
+  await api('POST', `/companies/${co}/tasks/${task}/complete`, { token: owner, json: {} });
+  const ncrs = await api('GET', `/companies/${co}/nonconformities`, { token: owner });
+  const ncr = (Array.isArray(ncrs) ? ncrs : ncrs.items ?? ncrs.nonconformities).find(n => n.task_id === task || n.taskId === task);
+  if (!ncr) throw new Error('limit dışı sonuçla tamamlanan görevden vaka açılmadı');
+  return { vaka: ncr.id, kanitOzeti: sha(photo) };
+})();
 
 // ── Uzman belgesi: iki sürüm, karar ikinci sürümde ──
 const expert = await login(`kurtarma-${run}@demo.goverhub.test`);
@@ -90,6 +95,6 @@ await decide('changes_requested', v1);
 const v2 = await upload(pdf(`surum 2 ${run}`));
 await decide('verified', v2);
 
-const beklenen = { vaka: ncr.id, kanitOzeti: sha(photo), belge: rec.id, belgeSurumu: 2, belgeOzeti: v2, kararSayisi: 2, uretim: new Date().toISOString() };
+const beklenen = { ...vakaKaydi, belge: rec.id, belgeSurumu: 2, belgeOzeti: v2, kararSayisi: 2, uretim: new Date().toISOString() };
 writeFileSync(cikti, JSON.stringify(beklenen, null, 2));
 console.log(JSON.stringify(beklenen));
