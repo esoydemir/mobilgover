@@ -1,0 +1,89 @@
+name: Kurtarma tatbikatı (iki ayrı makine, sentetik veri)
+
+# Birinci iş sentetik kayıt üretip yedekler; ikinci iş BAŞKA bir makinede, birinciye erişmeden geri getirip doğrular.
+# Aradan yalnız o koşuda üretilen şifreli yedek ve o koşunun tek kullanımlık anahtarları geçer (1 gün saklanır).
+# Depo herkese açık olduğu için bu akışa gerçek ya da pilot verisi, yedeği ve anahtarı hiçbir zaman konmaz.
+on:
+  pull_request:
+    paths:
+      - 'yerel-demo/**'
+      - 'server/src/ops/**'
+      - 'server/migrations/**'
+      - '.github/workflows/kurtarma-tatbikati.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kaynak:
+    name: Kaynak makine — sentetik kayıt, yedek, dışa aktarım
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: yerel-demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Derle ve başlat
+        run: docker compose up -d --build --remove-orphans --wait --wait-timeout 600
+      - name: Sentetik vaka ve iki sürümlü uzman belgesi
+        run: node kurtarma/ornek-veri.mjs http://127.0.0.1:8080 "$RUNNER_TEMP/aktarim/beklenen.json"
+        env:
+          NODE_NO_WARNINGS: '1'
+      - name: Yedek al, doğrula, dışa aktar
+        run: |
+          set -eu
+          node kurtarma/disa-aktar.mjs --proje goverhub-demo --yedek-hedef "$RUNNER_TEMP/aktarim/yedek" --anahtar-hedef "$RUNNER_TEMP/aktarim/anahtar"
+          # /etc/machine-id GitHub imajında sabittir; her açılışta değişen kimlik kullanılır.
+          cat /proc/sys/kernel/random/boot_id > "$RUNNER_TEMP/aktarim/kaynak-makine.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tatbikat-aktarimi
+          path: ${{ runner.temp }}/aktarim
+          retention-days: 1
+
+  kurtarma:
+    name: Hedef makine — geri yükleme ve kullanıcı doğrulaması
+    needs: kaynak
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: yerel-demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: tatbikat-aktarimi
+          path: ${{ runner.temp }}/aktarim
+      - name: Hedef, kaynaktan farklı bir makine
+        run: |
+          set -eu
+          kaynak=$(cat "$RUNNER_TEMP/aktarim/kaynak-makine.txt"); hedef=$(cat /proc/sys/kernel/random/boot_id)
+          echo "açılış kimliği: kaynak ${kaynak%%-*} · hedef ${hedef%%-*} · çalıştırıcı $RUNNER_NAME"
+          [ -n "$kaynak" ] && [ "$kaynak" != "$hedef" ] || { echo "::error::Hedef, kaynakla aynı makine"; exit 1; }
+          echo "hedefte hazır GoverHub imajı: $(docker image ls --format '{{.Repository}}' | grep -c goverhub || true) · birimi: $(docker volume ls -q | grep -c goverhub || true)"
+          [ "$(docker volume ls -q | grep -c goverhub || true)" = 0 ]
+      - name: Kurtar ve doğrula
+        run: node kurtarma/kurtar.mjs --yedek "$RUNNER_TEMP/aktarim/yedek" --anahtar "$RUNNER_TEMP/aktarim/anahtar" --beklenen "$RUNNER_TEMP/aktarim/beklenen.json" --cikti "$RUNNER_TEMP/sonuc"
+        env:
+          NODE_NO_WARNINGS: '1'
+      - name: Var olan kurulumun üzerine yazılmaz
+        run: |
+          set +e
+          node kurtarma/kurtar.mjs --yedek "$RUNNER_TEMP/aktarim/yedek" --anahtar "$RUNNER_TEMP/aktarim/anahtar" --cikti "$RUNNER_TEMP/ikinci"
+          kod=$?
+          [ "$kod" = 2 ] || { echo "::error::ikinci geri yükleme reddedilmedi (çıkış $kod)"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kurtarma-sonucu
+          path: ${{ runner.temp }}/sonuc
+          retention-days: 30
