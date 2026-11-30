@@ -141,6 +141,9 @@ export const DESK_CSS = `
 .gh-ver-docs>.gh-callout{align-self:flex-start;flex:1}
 .gh-ver-docs[data-stale=true]{flex-direction:column}.gh-ver-docs[data-stale=true]>.gh-callout{align-self:stretch;flex:none}.gh-ver-docs[data-stale=true]>.gh-file{flex:1 0 360px}
 .gh-scanline{margin:0;padding:5px 22px;font-size:12px;color:var(--ink2);border-bottom:1px solid var(--line)}
+[data-testid="scanner-basis"]{display:inline;margin-left:8px}
+[data-testid="scanner-basis"]>summary{display:inline;cursor:pointer;text-decoration:underline}
+[data-testid="scanner-basis"][open]{display:block;margin:4px 0 0}
 .gh-files{display:flex;height:clamp(300px,52vh,620px);margin:12px 0}
 .gh-file{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column;min-width:0;min-height:0;flex:1 1 0}
 .gh-file figcaption{display:grid;gap:2px;padding:8px 12px;font-size:12.5px;background:var(--surface);border-bottom:1px solid var(--line);overflow-wrap:anywhere}.gh-file figcaption span{color:var(--ink2)}

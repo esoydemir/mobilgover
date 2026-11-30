@@ -80,6 +80,24 @@ describe('verification document files', () => {
     expect(JSON.stringify(profile)).not.toContain(sha(doc));
   });
 
+  it('no other platform role and no unrelated business opens, compares, decides or reaches an earlier version', async () => {
+    const rec = await submit('K-roller');
+    await upload(pro, rec, pdf('rol-1')); await upload(pro, rec, pdf('rol-2'));
+    const old = `?v=${sha(pdf('rol-1'))}`;
+    const rival = await seedDemoCompany(env.db, { name: 'İkinci İşletme (DEMO)' });
+    const outsiders = [platform.admin.token, platform.author.token, platform.reviewer.token, rival.users.owner.token, rival.users.manager.token, rival.users.staff.token, rival.users.expert.token];
+    for (const t of outsiders) {
+      for (const url of [`/admin/marketplace/verifications/${rec}/content`, `/admin/marketplace/verifications/${rec}/content${old}`, `/admin/marketplace/verifications/${rec}/pages/1`,
+        `/admin/marketplace/verifications/${rec}`, '/admin/marketplace/queue', '/admin/marketplace/decisions']) expect([url, (await client(env, t).get(url)).status]).toEqual([url, 403]);
+      expect((await client(env, t).get(`/pro/verifications/${rec}/content${old}`)).status).toBe(404);
+      expect((await client(env, t).post(`/admin/marketplace/verifications/${rec}/decide`, { decision: 'verified', checkMethod: 'yetkisiz deneme', notes: '', fileSha256: sha(pdf('rol-2')) })).status).toBe(403);
+      expect((await upload(t, rec, pdf('yabancı'))).status).toBe(404);
+    }
+    expect((await client(env, pro).get('/pro/verifications')).body.find((v: any) => v.id === rec).versions).toHaveLength(2);
+    expect((await reviewer().get(`/admin/marketplace/verifications/${rec}/content${old}`)).headers['x-content-sha256']).toBe(sha(pdf('rol-1')));
+    expect(await events(rec, 'pro.verification_decided')).toBe(0);
+  });
+
   it('the reviewer gets PDF pages as pictures; the look is recorded once, and nobody else gets them', async () => {
     const paged = await submit('K-sayfa');
     const bytes = await new Promise<Buffer>(done => { const d = new PDFDocument(); const parts: Buffer[] = []; d.on('data', (c: Buffer) => parts.push(c)); d.on('end', () => done(Buffer.concat(parts))); d.text('Sentetik belge, sayfa 1'); d.addPage().text('sayfa 2'); d.end(); });

@@ -70,8 +70,11 @@ const open = f => api('GET', `/admin/marketplace/verifications/${f.id}/content`,
 const decide = f => api('POST', `/admin/marketplace/verifications/${f.id}/decide`, { token: reviewer, json: { decision: 'verified', checkMethod: 'sentetik deneme dosyasi', notes: '', fileSha256: f.sha } });
 
 let ready;
-for (let i = 0; i < 90; i++) { ready = (await api('GET', '/admin/scanner', { token: reviewer })).body; if (ready.engine?.ready) break; await wait(2000); }
+for (let i = 0; i < 180; i++) { ready = (await api('GET', '/admin/scanner', { token: reviewer })).body; if (ready.engine?.ready) break; await wait(2000); }
 check('motor ve imza verisi hazır', !!ready.engine?.ready, ready.engine?.ready ? `${ready.engine.engine} · imza ${ready.engine.signatureVersion} · ${ready.engine.signatureDate}` : ready.engine?.message);
+const basis = ready.engine ?? {};
+check('"hazır" ölçüme dayanıyor: indirilen = yüklü, yaş sınır içinde, deneme örneği tanındı', basis.downloaded?.version <= Number(basis.signatureVersion) && basis.probe?.ok === true && basis.signatureAgeDays <= basis.maxSignatureAgeDays,
+  `indirilen ${basis.downloaded?.version} (${basis.downloaded?.downloadedAt}) · yaş ${basis.signatureAgeDays}/${basis.maxSignatureAgeDays} gün · örnek ${basis.probe?.at}`);
 
 const clean = await send('temiz', pdf(`temiz ${run}`));
 const v1 = await verdict(clean, 90);

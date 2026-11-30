@@ -66,10 +66,16 @@ services:
       # Yüklenen dosyalar bu motor "temiz" demeden açılmaz, indirilmez, okunmaz ve üzerlerinde karar verilmez.
       # Motor kapalıysa dosyalar beklemede kalır; uygulama çalışmaya devam eder (bilerek depends_on yok).
       SCANNER_ADDRESS: tarama:3310
+      # Motorun "temiz" yanıtına ne zaman güvenilir: indirilen imza yüklenmiş olmalı (indirilen sürüm aşağıdaki salt okunur
+      # dizinden okunur), motor zararsız deneme örneğini tanımalı ve yüklü imza sınırdan eski olmamalı. 7 gün teknik
+      # başlangıç değeridir (motorun kendi "eski" uyarısıyla aynı); işletim politikası ayrıca kararlaştırılır. 0 = yaş sınırı yok.
+      SCANNER_SIGNATURE_DIR: /var/lib/goverhub/imza
+      SCANNER_MAX_SIGNATURE_AGE_DAYS: ${SCANNER_MAX_SIGNATURE_AGE_DAYS:-7}
     volumes:
       - kanit:/var/lib/goverhub/kanit
       - ayar:/var/lib/goverhub/ayar
       - yedek:/var/lib/goverhub/yedek
+      - tarama_imza:/var/lib/goverhub/imza:ro
     networks: [veri, web, tarama]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]

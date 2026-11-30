@@ -75,6 +75,18 @@ curl -s https://pilot.ornek.com.tr/api/env
 
 **Beklenen:** `{"mode":"pilot","exampleRulesAllowed":false,"mailTransport":"smtp","mailProductionReady":false}`
 
+**Dosya taraması (ClamAV):** Yüklenen belgeler yerel tarama temiz demeden açılmaz; kurulmazsa bütün yüklemeler beklemede kalır.
+
+```bash
+sudo apt install -y clamav-daemon clamav-freshclam
+echo -e "TCPSocket 3310
+TCPAddr 127.0.0.1" | sudo tee -a /etc/clamav/clamd.conf
+sudo systemctl restart clamav-freshclam clamav-daemon
+cd /srv/goverhub/app/server && sudo -u goverhub bash -c 'set -a; . /etc/goverhub/pilot.env; set +a; npx tsx src/ops/cli.ts scan-status'
+```
+
+**Beklenen:** `Tarama motoru: HAZIR` ve indirilen imza sürümünün yüklü sürümle aynı olması. Bu adım sunucuda henüz denenmedi; yerel kurulumdaki ClamAV kapsayıcısıyla doğrulandı. Bellek: yaklaşık 1 GB, imza yenilenirken 2 GB.
+
 ## 2. Sunucu 2 (yedek + gözcü) ve yedek bağlantısı
 
 - Sunucu 2'de yedek diski `/srv/goverhub-yedek` olarak hazırlanır.

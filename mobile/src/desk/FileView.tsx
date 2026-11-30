@@ -45,9 +45,9 @@ export function FileView({ id, file, label, onScanned }: { id: string; file: Fil
         if (!live) return;
         count = p.count; setTotal(count); setPages(list => [...list, { uri: p.uri, sha: p.sha }]);
       }
-    })().catch(e => { if (live) setError(fileError(e)); });
+    })().catch(e => { if (live) { setError(fileError(e)); void onScanned(); } });
     return () => { live = false; made.forEach(u => URL.revokeObjectURL(u)); };
-  }, [id, sha, token, pdf, attempt, clean, path]);
+  }, [id, sha, token, pdf, attempt, clean, path]); // eslint-disable-line react-hooks/exhaustive-deps
   // The pages after the preview, on request; the ones already read stay on screen.
   useEffect(() => {
     if (!all || !pdf || total <= SHOWN_PAGES) return;
@@ -63,7 +63,7 @@ export function FileView({ id, file, label, onScanned }: { id: string; file: Fil
     })().catch(e => { if (live) { setError(fileError(e)); setAll(false); setPages(list => list.slice(0, SHOWN_PAGES)); } });
     return () => { live = false; made.forEach(u => URL.revokeObjectURL(u)); };
   }, [all, id, sha, token, pdf, total]);
-  const open = () => { openFile(token, path, sha, { name: fileName ?? `belge.${pdf ? 'pdf' : mime === 'image/png' ? 'png' : 'jpg'}` }).catch(e => setError(fileError(e))); };
+  const open = () => { openFile(token, path, sha, { name: fileName ?? `belge.${pdf ? 'pdf' : mime === 'image/png' ? 'png' : 'jpg'}` }).catch(e => { setError(fileError(e)); void onScanned(); }); };
   const limited = clean && total > SHOWN_PAGES && !all;
   const wanted = all ? total : Math.min(total, SHOWN_PAGES);
   const more = () => { setError(null); setAll(true); };
