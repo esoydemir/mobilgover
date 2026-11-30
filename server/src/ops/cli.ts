@@ -1,6 +1,6 @@
-import { scannerConfig } from '../config';
+import { scannerConfig, signatureConfig } from '../config';
 import { Db } from '../db/pool';
-import { ClamdScanner, FileScans } from '../services/filescan';
+import { ClamdScanner, FileScans, installedPolicy } from '../services/filescan';
 import { LocalStore } from '../storage/local';
 import { checkKey, checkRestored, createBackup, listBackups, restoreBackup, verifyBackup, type Report } from './backup';
 import { loadBackupKey } from './crypto';
@@ -37,8 +37,15 @@ if (cmd === 'scan-status') {
   const db = Db.connect(env('DATABASE_URL'));
   try {
     const cfg = scannerConfig(process.env.SCANNER_ADDRESS, process.env.SCAN_TIMEOUT_MS);
-    const s = await new FileScans(db, new LocalStore(env('EVIDENCE_DIR')), cfg ? new ClamdScanner(cfg.host, cfg.port, cfg.timeoutMs) : null).status();
-    console.log(s.engine.ready ? `Tarama motoru: HAZIR · ${s.engine.engine} · imza ${s.engine.signatureVersion} (${s.engine.signatureDate?.slice(0, 10) ?? 'tarih okunamadı'})` : `Tarama motoru: HAZIR DEĞİL · ${s.engine.message}`);
+    // Reading the status never asks the engine to reload: that is the running application's job.
+    const scanner = cfg ? new ClamdScanner(cfg.host, cfg.port, cfg.timeoutMs) : null;
+    if (scanner) (scanner as { reload?: unknown }).reload = undefined;
+    const s = await new FileScans(db, new LocalStore(env('EVIDENCE_DIR')), scanner, () => {}, false,
+      installedPolicy(signatureConfig(process.env.SCANNER_SIGNATURE_DIR, process.env.SCANNER_MAX_SIGNATURE_AGE_DAYS))).status();
+    const e = s.engine, when = (t: string | null | undefined) => t?.replace('T', ' ').slice(0, 16) ?? '—';
+    console.log(e.ready ? `Tarama motoru: HAZIR · ${e.engine} · imza ${e.signatureVersion} (${e.signatureDate?.slice(0, 10) ?? 'tarih okunamadı'})` : `Tarama motoru: HAZIR DEĞİL · ${e.message}`);
+    console.log(`İmza: yüklü ${e.signatureVersion ?? '—'} · indirilen ${e.downloaded ? `${e.downloaded.version} (${when(e.downloaded.downloadedAt)} UTC)` : 'okunamıyor'} · yaş ${e.signatureAgeDays ?? '—'} gün, sınır ${e.maxSignatureAgeDays || 'yok'} · deneme örneği ${e.probe ? (e.probe.ok ? 'tanındı' : 'TANINMADI') : 'denenmedi'}`);
+    console.log(`Son dosya sonucu: ${s.files.lastVerdict ? `${when(new Date(s.files.lastVerdict.at).toISOString())} UTC · imza ${s.files.lastVerdict.signatureVersion}` : 'yok'}`);
     console.log(`Dosyalar: bekleyen ${s.files.pending} · temiz ${s.files.clean} · engellenen ${s.files.blocked}${s.files.oldestPendingAt ? ` · en eski bekleyen ${s.files.oldestPendingAt}` : ''}`);
     process.exitCode = s.engine.ready ? 0 : 1;
   } finally { await db.close(); }

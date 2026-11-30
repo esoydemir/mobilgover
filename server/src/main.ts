@@ -7,7 +7,7 @@ import { legislationConfig, startLegislationScheduler } from './services/legisla
 import { DevOutboxMailer, type Mailer } from './services/mail';
 import { SmtpMailer } from './services/smtp';
 import { LocalStore } from './storage/local';
-import { ClamdScanner, FileScans } from './services/filescan';
+import { ClamdScanner, FileScans, installedPolicy } from './services/filescan';
 
 const config = loadConfig();
 const db = Db.connect(config.databaseUrl);
@@ -16,7 +16,7 @@ const log = (line: Record<string, unknown>) => console.log(JSON.stringify({ t: n
 const mailer: Mailer = config.smtp ? new SmtpMailer(config.smtp, log) : new DevOutboxMailer(db);
 if (config.mailTransport === 'smtp' && !config.mailProductionReady) log({ level: 'warn', event: 'mail_not_production_ready', note: 'SMTP configured but a real delivery has not been confirmed (MAIL_PRODUCTION_READY)' });
 const store = new LocalStore(config.evidenceDir);
-const scans = new FileScans(db, store, config.scanner ? new ClamdScanner(config.scanner.host, config.scanner.port, config.scanner.timeoutMs) : null, log);
+const scans = new FileScans(db, store, config.scanner ? new ClamdScanner(config.scanner.host, config.scanner.port, config.scanner.timeoutMs) : null, log, false, installedPolicy(config.scanSignature));
 const app = buildApp({ db, store, mailer, config, log, scans });
 await app.listen({ port: config.port, host: config.host });
 // Uploaded files stay closed until this has scanned them.

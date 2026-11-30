@@ -76,7 +76,7 @@ export default function SetupRoute() {
       {step === 3 && (
         <>
           <Text style={type(27, 600, { ls: -0.035, lh: 1.12 })}>Ekipmanlar</Text>
-          <Text style={type(14, 400, { lh: 1.5, color: C.t2 })}>Sıcaklık kontrolleri her soğutucu için ayrı oluşturulur. Ölçüm yaptığın termometreyi de ekle.</Text>
+          <Text style={type(14, 400, { lh: 1.5, color: C.t2 })}>Şubene sıcaklık kontrolü uygulanıyorsa her soğutucu için ayrı oluşturulur; ölçüm termometresini de ekle. Uygulanmıyorsa bu adımı boş geçebilirsin.</Text>
           <EquipmentEditor />
           <PrimaryButton testID="setup-equipment-next" label="Devam et" onPress={() => setStep(4)} />
         </>

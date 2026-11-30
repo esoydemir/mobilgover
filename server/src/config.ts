@@ -36,6 +36,8 @@ export type Config = {
   /** Optional language model for the assistant (LLM_BASE_URL + LLM_MODEL); null = answers from the sources alone. */
   llm: LlmConfig | null;
   scanner: { host: string; port: number; timeoutMs: number } | null;
+  /** What the scan engine's signature data has to satisfy before "clean" is believed. */
+  scanSignature: { dir: string | null; maxAgeDays: number };
   /** Address the API listens on. Loopback in pilot: only the reverse proxy on the same server reaches it. */
   host: string;
 };
@@ -60,6 +62,7 @@ export function loadConfig(): Config {
     host: listenHost(process.env.HOST, demoMode),
     llm: llmConfigFromEnv(),
     scanner: scannerConfig(process.env.SCANNER_ADDRESS, process.env.SCAN_TIMEOUT_MS),
+    scanSignature: signatureConfig(process.env.SCANNER_SIGNATURE_DIR, process.env.SCANNER_MAX_SIGNATURE_AGE_DAYS),
   };
 }
 
@@ -119,6 +122,16 @@ export function scannerConfig(address: string | undefined, timeout: string | und
   const timeoutMs = Number(timeout || 60_000);
   if (!Number.isFinite(timeoutMs) || timeoutMs < 100) throw new Error('SCAN_TIMEOUT_MS en az 100 olmalı.');
   return { host: m[1]!, port: Number(m[2]), timeoutMs };
+}
+
+/**
+ * The age limit is an operating choice of the installation, not a fact about safety; unset it is 7 days, the age at which
+ * the engine itself starts calling its data outdated. "0" turns the limit off and has to be written explicitly.
+ */
+export function signatureConfig(dir: string | undefined, maxAge: string | undefined) {
+  const raw = (maxAge ?? '').trim(), days = raw === '' ? 7 : Number(raw);
+  if (!Number.isInteger(days) || days < 0 || days > 365) throw new Error(`SCANNER_MAX_SIGNATURE_AGE_DAYS 0 ile 365 arasında tam sayı olmalı; verilen: ${raw}`);
+  return { dir: (dir ?? '').trim() || null, maxAgeDays: days };
 }
 
 const LOOPBACK = ['127.0.0.1', '::1', 'localhost'];

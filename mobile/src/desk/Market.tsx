@@ -36,6 +36,8 @@ export function Market() {
   // A file waiting for its scan becomes readable without anyone reloading the page.
   usePollWhilePending(!!q.data?.verifications.some(v => v.file_scan?.status === 'pending'), q.reload);
   const tab = TABS.some(t => t[0] === st.tab) ? st.tab : 'belgeler';
+  // A document left open can change underneath (new version, sent back to the scan): the open record is looked at again.
+  usePollWhilePending(tab === 'belgeler' && !!st.sel, q.reload, 15_000);
   const all: Item[] = useMemo(() => [
     ...(q.data?.verifications ?? []).map((v): Item => ({ id: v.id, tab: 'belgeler', title: `${v.display_name} · ${KIND(v)}`, sub: `${v.issuer} · ${v.document_ref}`, since: v.submitted_at, responsible: 'Pazar yeri inceleyicisi (atanmadı)', next: v.file_scan && v.file_scan.status !== 'clean' ? SCAN_LABEL[v.file_scan.status] : 'Doğrula ya da reddet', kindLabel: KIND(v), ver: v })),
     ...(q.data?.authorizations ?? []).map((a): Item => ({ id: a.id, tab: 'kategoriler', title: `${a.display_name} · ${a.category_name}`, sub: `Başvuru ${dateTimeTr(a.requested_at)} · gerekli: kimlik + ${a.required_credentials.map(credentialLabel).join(', ') || 'ek belge yok'}`, since: a.requested_at, responsible: 'Pazar yeri inceleyicisi (atanmadı)', next: 'Onayla ya da reddet', kindLabel: 'Kategori başvurusu', auth: a })),

@@ -51,7 +51,7 @@ import { adminWork } from '../services/admin-work';
 import { addEvidence, assignableMembers, assignTask, completeTask, ensureDecisions, generateTasks, listTasks, recordMeasurement, selectServiceReportEvidence, taskDetail, topUpSite } from '../services/tasks';
 import { ALLOWED_MIME, type EvidenceStore } from '../storage/local';
 import * as vfiles from '../services/verification-files';
-import { FileScans, retryScan } from '../services/filescan';
+import { FileScans, RESCAN_BASIS, requestRescan, retryScan, scanRecord } from '../services/filescan';
 
 declare module 'fastify' {
   interface FastifyRequest { principal: Principal }
@@ -992,6 +992,20 @@ export function buildApp(deps: { db: Db; store: EvidenceStore; mailer: Mailer; c
   app.post('/file-scans/:sha256/retry', async req => {
     const { sha256 } = z.object({ sha256: sha }).parse(req.params);
     await db.system(tx => retryScan(tx, sha256));
+    await scans.uploaded();
+    return { ok: true };
+  });
+  // Looking at a decided file again: platform administrator, with a stated basis. The earlier verdict is kept.
+  app.get('/admin/file-scans/:sha256', async req => {
+    const { sha256 } = z.object({ sha256: sha }).parse(req.params);
+    platformGate(req);
+    return db.system(tx => scanRecord(tx, req.principal, sha256));
+  });
+  app.post('/admin/file-scans/:sha256/rescan', async req => {
+    const { sha256 } = z.object({ sha256: sha }).parse(req.params);
+    const b = z.object({ basis: z.enum(RESCAN_BASIS), note: z.string().trim().min(10).max(1000) }).parse(req.body);
+    platformGate(req);
+    await db.system(tx => requestRescan(tx, req.principal, scans, sha256, b.basis, b.note));
     await scans.uploaded();
     return { ok: true };
   });

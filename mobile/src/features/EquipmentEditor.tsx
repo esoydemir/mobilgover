@@ -42,7 +42,7 @@ export function EquipmentEditor() {
   return (
     <View style={{ gap: 10 }}>
       {list.error ? <ErrorBox message={list.error} onRetry={list.reload} /> : null}
-      {list.data && list.data.length === 0 ? <Text style={type(12.5, 400, { color: C.t2 })}>Henüz ekipman yok. Sıcaklık kontrolleri eklediğin her soğutucu için ayrı oluşturulur.</Text> : null}
+      {list.data && list.data.length === 0 ? <Text style={type(12.5, 400, { color: C.t2 })}>Henüz ekipman yok. Sıcaklık kontrolü uygulanan şubelerde her soğutucu için ayrı görev oluşturulur.</Text> : null}
       {(list.data ?? []).map(e => <EquipmentRow key={e.id} e={e} onSaved={list.reload} />)}
       <View style={{ borderWidth: 1, borderColor: C.bd, borderRadius: 20, padding: 15, gap: 10, backgroundColor: C.card }}>
         <Text style={type(13.5, 600)}>Ekipman ekle</Text>

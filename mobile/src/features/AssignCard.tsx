@@ -9,6 +9,7 @@ import { ErrorBox, Loading } from '../components/states';
 import { Card, Eyebrow, FilterChip, GhostButton, PrimaryButton, Tap } from '../components/ui';
 import { useUi } from '../state/app';
 import { C, tint, type } from '../theme';
+import { needsStaffInvite } from './assignHint';
 import { ROLE_LABEL } from './labels';
 
 /**
@@ -61,6 +62,13 @@ export function AssignCard({ t, siteId, onChanged }: { t: TaskDetail; siteId: st
             <View style={{ gap: 8 }}>
               <Text style={type(12.5, 400, { color: C.t2, lh: 1.5 })}>Bu şubede görev verilebilecek etkin kimse yok. Önce ekibe personel davet et.</Text>
               {role === 'owner' || role === 'hq_manager' ? <GhostButton label="Ekip ekranı" height={36} size={12} onPress={() => router.push('/team')} style={{ alignSelf: 'flex-start' }} /> : null}
+            </View>
+          ) : null}
+          {/* Tek başına çalışan sahip: kendisi listede olsa da işi personele vermenin yolu buradan bulunmalı. */}
+          {needsStaffInvite(people.data, role) ? (
+            <View testID="assign-no-staff" style={{ gap: 8 }}>
+              <Text style={type(12.5, 400, { color: C.t2, lh: 1.5 })}>Bu şubede henüz personel yok. İşi bir çalışana vereceksen önce ekibe davet et.</Text>
+              <GhostButton testID="assign-team" label="Ekip ekranı" height={36} size={12} onPress={() => router.push('/team')} style={{ alignSelf: 'flex-start' }} />
             </View>
           ) : null}
           {people.data && people.data.length > 0 ? (

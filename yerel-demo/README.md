@@ -249,7 +249,11 @@ Hangi parçanın eksik olduğunu sunucu söyler (giriş yapmış kullanıcıyla)
 - Güncellemede `--no-deps` kullanıyorsan hizmeti adıyla başlat: `docker compose up -d --wait --no-deps tarama app proxy`.
 - Bellek: motor yaklaşık 1 GB, imza yenilenirken kısa süre yaklaşık 2 GB.
 - Gerçek motorla denetim (yalnız gösterim kipli ortamda): `node tarama-denetimi.mjs http://127.0.0.1:8080 -- -f compose.yaml`.
-- Sınırlar: imza güncellendikten sonra daha önce temiz bulunan dosyalar yeniden taranmaz; imza yaşı için bir eşik uygulanmaz (tarihi gösterilir); tarama belgenin gerçekliğini doğrulamaz.
+- "Hazır" neye dayanır: motor yanıt veriyor, **indirilen** imza sürümü motorun **yüklediği** sürümden yeni değil, yüklü imza `SCANNER_MAX_SIGNATURE_AGE_DAYS` gününden eski değil ve motor zararsız deneme örneğini (EICAR) tanıyor. Biri sağlanmazsa yeni dosya beklemede kalır; yönetici nedeni uygulamada ve `durum.cmd` çıktısında görür.
+- İndirilen imza yüklenmemişse (ör. motor açılırken güncelleyicinin bildirimi ulaşmazsa) uygulama 30 saniye sonra motordan yeniden yükleme ister; sonuç vermezse aralığı büyüterek (en çok 10 dakika) sürdürür. Motoru elle yeniden başlatmak gerekmez.
+- İmza yaşı sınırı: varsayılan 7 gün teknik başlangıç değeridir; işletim politikası olarak ayrıca kararlaştırılmalıdır. `0` sınırı kapatır. İmza kaynağına erişilemezse sınır aşıldığında bütün yeni dosyalar bekler.
+- Yeniden tarama (yalnız platform yöneticisi, gerekçeyle): `POST /admin/file-scans/{özet}/rescan` `{ "basis": "newer_signature" | "suspected_file", "note": "…" }`. `newer_signature` motorun imzası dosyanın tarandığından yeniyse; `suspected_file` yalnız daha önce temiz bulunan dosya için. Önceki sonuç ve incelemeler silinmez (`GET /admin/file-scans/{özet}`); dosya yeni sonuca kadar kapanır. Toplu ya da zamanlanmış yeniden tarama yoktur.
+- Sınırlar: tarama belgenin gerçekliğini doğrulamaz; bir imzanın henüz tanımadığı zararlı yakalanmaz.
 
 ## 7. Nasıl çalışıyor
 
