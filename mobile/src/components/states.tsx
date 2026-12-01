@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { C, tint, type } from '../theme';
+import { C, soft, tint, type } from '../theme';
 import { GhostButton } from './ui';
 
 export function Loading({ label = 'Yükleniyor…' }: { label?: string }) {
@@ -18,7 +18,7 @@ export function Loading({ label = 'Yükleniyor…' }: { label?: string }) {
 
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <View style={{ borderWidth: 1, borderColor: tint.crit(0.3), backgroundColor: tint.crit(0.07), borderRadius: 18, padding: 15, gap: 10 }}>
+    <View style={{ backgroundColor: tint.crit(0.09), borderRadius: 24, padding: 17, gap: 10 }}>
       <Text style={type(13, 600, { color: C.crit })}>{message}</Text>
       {onRetry ? <GhostButton label="Tekrar dene" onPress={onRetry} height={38} size={12.5} style={{ alignSelf: 'flex-start' }} /> : null}
     </View>
@@ -28,7 +28,7 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
 /** Cached data shown while offline is labelled as such. */
 export function StaleNote() {
   return (
-    <View style={{ borderWidth: 1, borderColor: tint.warn(0.3), backgroundColor: tint.warn(0.06), borderRadius: 14, paddingVertical: 9, paddingHorizontal: 12 }}>
+    <View style={{ backgroundColor: tint.warn(0.11), borderRadius: 20, paddingVertical: 10, paddingHorizontal: 14 }}>
       <Text style={type(11.5, 600, { color: C.warn })}>Çevrimdışı: son eşitlenen bilgiler gösteriliyor.</Text>
     </View>
   );
@@ -36,7 +36,7 @@ export function StaleNote() {
 
 export function Empty({ title, body, children }: { title: string; body?: string; children?: ReactNode }) {
   return (
-    <View style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: C.bds, borderRadius: 16, padding: 16, gap: 6 }}>
+    <View style={[{ backgroundColor: C.card, borderRadius: 28, padding: 20, gap: 6 }, soft]}>
       <Text style={type(14, 600)}>{title}</Text>
       {body ? <Text style={type(12.5, 400, { lh: 1.5, color: C.t2 })}>{body}</Text> : null}
       {children}
@@ -60,7 +60,7 @@ export function Field({ label, hint, ...props }: TextInputProps & { label?: stri
       <TextInput
         placeholderTextColor={C.t3}
         {...props}
-        style={[type(14.5, 500), { minHeight: 48, borderWidth: 1, borderColor: C.bds, borderRadius: 12, backgroundColor: C.card, paddingHorizontal: 14, paddingVertical: props.multiline ? 12 : 0 }, props.multiline && { minHeight: 90, textAlignVertical: 'top' }, props.style]}
+        style={[type(14.5, 500), { minHeight: 50, borderWidth: 1, borderColor: C.bds, borderRadius: 20, backgroundColor: C.card, paddingHorizontal: 17, paddingVertical: props.multiline ? 13 : 0 }, props.multiline && { minHeight: 96, textAlignVertical: 'top' }, props.style]}
       />
       {hint ? <Text style={type(11, 400, { color: C.t3, lh: 1.4 })}>{hint}</Text> : null}
     </View>

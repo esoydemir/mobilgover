@@ -35,7 +35,7 @@ export default function TeamRoute() {
     <Screen title="Ekip" titleEn="Team">
       {(q.data ?? []).some(m => m.status === 'active' && m.role !== 'owner' && m.id !== me?.userId) ? <Field label="Pasifleştirme gerekçesi (en az 5 karakter; yazınca düğmeler açılır)" value={reason} onChangeText={setReason} placeholder="ör. İşten ayrıldı" /> : null}
       {(q.data ?? []).map(m => (
-        <View key={m.membership_id} style={[s.row, { borderRadius: 18, padding: 14, flexWrap: 'wrap', gap: 8 }]}>
+        <View key={m.membership_id} style={[s.row, { borderRadius: 28, padding: 14, flexWrap: 'wrap', gap: 8 }]}>
           <View style={{ flex: 1, minWidth: 160 }}>
             <Text style={type(14, 600, { color: m.status === 'active' ? C.t1 : C.t3 })}>{m.display_name || m.email}</Text>
             {m.email && m.email !== m.display_name ? <Text style={type(12, 400, { color: C.t2 })}>{m.email}</Text> : null}

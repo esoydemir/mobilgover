@@ -79,11 +79,14 @@ export default function TaskDetailRoute() {
 
 
       {t.status === 'done' && (
-        <Card border={t.outcome === 'nonconforming' ? tint.crit(0.35) : tint.lime(0.3)}>
-          <Text testID="task-outcome" style={type(15, 700, { color: t.outcome === 'nonconforming' ? C.crit : C.lime })}>
+        // Uygun sonuç bir bitiş anıdır: tam sarı kart. Uygunsuz sonuç kutlanmaz; beyaz kart, kırmızı yazı.
+        <Card bg={t.outcome === 'nonconforming' ? C.card : C.neon} border={t.outcome === 'nonconforming' ? tint.crit(0.35) : undefined} style={{ paddingVertical: 22 }}>
+          {t.outcome === 'nonconforming' ? null : <Text style={type(46, 600, { ls: -0.05, lh: 1, color: C.onNeon })}>bitti</Text>}
+          <Text testID="task-outcome" style={type(15, 600, { color: t.outcome === 'nonconforming' ? C.crit : C.onNeon })}>
             {t.outcome === 'nonconforming' ? 'Yapıldı · sonuç uygunsuz' : 'Yapıldı · sonuç uygun'}
           </Text>
-          {t.reviewFlag ? <Text style={[type(12, 400, { color: C.warn, lh: 1.45 }), { marginTop: 6 }]}>{t.reviewFlag === 'RULE_WITHDRAWN'
+          {t.outcome === 'nonconforming' ? null : <PrimaryButton testID="task-next" label="Sıradaki kontrol" height={48} color="#FFFFFF" style={{ marginTop: 14, backgroundColor: C.onNeon }} onPress={() => router.push('/next')} />}
+          {t.reviewFlag ? <Text style={[type(12, 400, { color: t.outcome === 'nonconforming' ? C.warn : C.onNeon, lh: 1.45 }), { marginTop: 6 }]}>{t.reviewFlag === 'RULE_WITHDRAWN'
             ? `İnceleme gerekiyor: bu işin kural sürümü geri çekildi${t.rule.statusReason ? ` — ${t.rule.statusReason}` : ''}. Yeni iş açılmayacak; bu işi tamamlamak veya bırakmak için yöneticinle karar ver.`
             : 'İnceleme gerekiyor: kural sürümü değişti.'}</Text> : null}
           {t.nonconformity && t.nonconformity.canOpen !== false ? <PrimaryButton testID="open-ncr" label="Uygunsuzluğu aç" height={44} size={13.5} style={{ marginTop: 12 }} onPress={() => router.push(`/ncr/${t.nonconformity!.id}`)} /> : null}
@@ -95,7 +98,7 @@ export default function TaskDetailRoute() {
       {t.status === 'cancelled' || t.status === 'missed' ? <ErrorBox message={t.status === 'cancelled' ? `Bu görev iptal edildi${t.statusReason ? `: ${t.statusReason}` : '.'}` : 'Bu görevin süresi geçti.'} /> : null}
 
       {t.emergencyInstruction && (open || t.outcome === 'nonconforming') ? (
-        <View style={{ borderWidth: 1, borderColor: tint.crit(0.3), backgroundColor: tint.crit(0.06), borderRadius: 18, padding: 14, gap: 6 }}>
+        <View style={{ borderWidth: 1, borderColor: tint.crit(0.3), backgroundColor: tint.crit(0.06), borderRadius: 28, padding: 14, gap: 6 }}>
           <Text style={type(10, 700, { ls: 0.1, color: C.crit })}>LİMİT DIŞI SONUÇTA · ONAYLI ACİL TALİMAT</Text>
           <Text style={type(13, 500, { lh: 1.5 })}>{t.emergencyInstruction}</Text>
         </View>
@@ -132,7 +135,7 @@ export default function TaskDetailRoute() {
       {open ? <Text style={[type(11.5, 400, { color: C.t3 }), { textAlign: 'center' }]}>Zorunlu kanıt eksikse sunucu görevi kapatmaz.</Text> : null}
       {role !== 'staff' && siteId ? <AssignCard key={`${t.assignee?.id}-${t.seriesResponsible?.id}`} t={t} siteId={siteId} onChanged={q.reload} /> : null}
 
-      <Tap onPress={() => router.push(`/obligation/${t.obligationId}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: C.bd, borderRadius: 16, backgroundColor: C.card, paddingVertical: 14, paddingHorizontal: 16 }}>
+      <Tap onPress={() => router.push(`/obligation/${t.obligationId}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, boxShadow: '0 10px 34px rgba(60,80,120,0.09)', borderRadius: 24, backgroundColor: C.card, paddingVertical: 14, paddingHorizontal: 16 }}>
         <View style={{ width: 26, height: 26, borderRadius: 999, backgroundColor: tint.lime(0.14), alignItems: 'center', justifyContent: 'center' }}>
           <Text style={type(13, 700, { color: C.lime })}>?</Text>
         </View>
@@ -467,7 +470,7 @@ function RequirementCard({ r, t, instruments, role, onAdd, base }: {
           </View>
         )}
         {outside ? (
-          <Rise duration={200} style={{ flexDirection: 'row', gap: 10, borderWidth: 1, borderColor: tint.crit(0.3), backgroundColor: tint.crit(0.08), borderRadius: 14, padding: 13, marginTop: 12 }}>
+          <Rise duration={200} style={{ flexDirection: 'row', gap: 10, borderWidth: 1, borderColor: tint.crit(0.3), backgroundColor: tint.crit(0.08), borderRadius: 22, padding: 13, marginTop: 12 }}>
             <View style={{ marginTop: 1 }}><WarnIcon size={15} stroke={2.2} /></View>
             <View style={{ flex: 1 }}>
               <Text style={type(13, 600, { color: C.crit })}>Limit dışı — yine de kaydedebilirsin</Text>
@@ -505,7 +508,7 @@ function RequirementCard({ r, t, instruments, role, onAdd, base }: {
       <Card>
         <Eyebrow>{r.kind === 'photo' ? 'FOTOĞRAF' : 'BELGE'} · EN AZ {r.min}</Eyebrow>
         {stored(r.kind) > 0 ? <Recorded text={`Kaydedildi: ${stored(r.kind)} ${r.kind === 'photo' ? 'fotoğraf' : 'belge'}`} /> : null}
-        <Tap testID="photo-add" onPress={pick} style={{ height: 96, marginTop: 10, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: C.bds, backgroundColor: C.chip, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+        <Tap testID="photo-add" onPress={pick} style={{ height: 96, marginTop: 10, borderRadius: 22, borderWidth: 1, borderStyle: 'dashed', borderColor: C.bds, backgroundColor: C.chip, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
           <CameraIcon />
           <Text style={type(12.5, 600, { color: C.t2 })}>{Platform.OS === 'web' ? 'Fotoğraf seç' : 'Fotoğraf çek'}</Text>
         </Tap>
@@ -531,9 +534,9 @@ function RequirementCard({ r, t, instruments, role, onAdd, base }: {
                   const on = answers[i.id] === v;
                   const bad = v === 'fail';
                   return (
-                    <Tap key={v} testID={`check-${i.id}-${v}`} onPress={() => setAnswers(a => ({ ...a, [i.id]: v }))} style={{ flex: 1, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
+                    <Tap key={v} testID={`check-${i.id}-${v}`} onPress={() => setAnswers(a => ({ ...a, [i.id]: v }))} style={{ flex: 1, minHeight: 44, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
                       borderColor: on ? (bad ? tint.crit(0.5) : tint.lime(0.45)) : C.bds, backgroundColor: on ? (bad ? tint.crit(0.12) : tint.lime(0.1)) : C.chip }}>
-                      <Text style={type(11.5, 600, { color: on ? (bad ? C.crit : C.lime) : C.t2 })}>{label}</Text>
+                      <Text style={[type(11.5, 600, { color: on ? (bad ? C.crit : C.lime) : C.t2 }), { textAlign: 'center' }]}>{label}</Text>
                     </Tap>
                   );
                 })}

@@ -257,7 +257,7 @@ function VersionRow({ v, d, current, onOpen, onDone }: { v: Version; d: DocDetai
   };
   const [label, color] = REVIEW[v.review_status]!;
   return (
-    <View testID={`doc-version-${v.version}`} style={{ borderWidth: 1, borderColor: current ? tint.lime(0.35) : v.canReview ? tint.warn(0.35) : C.bd, borderRadius: 16, padding: 12, gap: 5 }}>
+    <View testID={`doc-version-${v.version}`} style={{ borderWidth: 1, borderColor: current ? tint.lime(0.35) : v.canReview ? tint.warn(0.35) : C.bd, borderRadius: 24, padding: 12, gap: 5 }}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         <Text testID={`doc-version-title-${v.version}`} style={[type(12.5, 600), { flex: 1 }]}>Sürüm {v.version}{v.isLatest && (d.versions.length > 1 || d.origin) ? ' · SON SÜRÜM' : ''}{!v.isLatest ? ' · önceki sürüm' : ''}{current ? ' · esas alınan sürüm' : ''}</Text>
         <Text style={type(10, 700, { ls: 0.08, color: v.issuer_check_method ? C.lime : color })}>

@@ -47,7 +47,7 @@ export function CameraScanner({ onToken, onProblem, onUnreadable }: { onToken: (
   }, []);
 
   return (
-    <View testID="camera-scanner" style={{ borderRadius: 16, overflow: 'hidden', backgroundColor: '#000', aspectRatio: 1, width: '100%' }}>
+    <View testID="camera-scanner" style={{ borderRadius: 24, overflow: 'hidden', backgroundColor: '#000', aspectRatio: 1, width: '100%' }}>
       {createElement('video', { ref: videoRef, style: { width: '100%', height: '100%', objectFit: 'cover' }, playsInline: true, muted: true, 'aria-label': 'Kamera görüntüsü' })}
       {state === 'starting' ? <Text style={[type(12, 500, { color: C.t2 }), { position: 'absolute', left: 12, top: 12 }]}>Kamera açılıyor…</Text> : null}
     </View>

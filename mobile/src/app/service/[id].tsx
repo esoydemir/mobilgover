@@ -74,13 +74,13 @@ export default function ServiceDetailRoute() {
           <Eyebrow color={C.lime}>HİZMET İŞİ</Eyebrow>
           <Text testID="job-status" style={[type(14, 600), { marginTop: 10 }]}>{JOB_TEXT[d.job.status] ?? d.job.status}</Text>
           {d.jobProviderStatus && !d.jobProviderStatus.live && d.job.status !== 'accepted' && d.job.status !== 'cancelled' ? (
-            <View testID="job-provider-warning" style={{ marginTop: 10, borderWidth: 1, borderColor: tint.warn(0.4), borderRadius: 14, padding: 11, gap: 4 }}>
+            <View testID="job-provider-warning" style={{ marginTop: 10, borderWidth: 1, borderColor: tint.warn(0.4), borderRadius: 22, padding: 11, gap: 4 }}>
               <Text style={type(12, 700, { color: C.warn })}>{d.jobProviderStatus.label.toLocaleUpperCase('tr')}</Text>
               <Text style={type(12, 400, { color: C.t2, lh: 1.45 })}>{d.jobProviderStatus.note}</Text>
             </View>
           ) : null}
           {d.job.status === 'scheduled' ? (
-            <View style={{ marginTop: 12, alignItems: 'center', gap: 6, borderWidth: 1, borderColor: C.bds, borderRadius: 16, padding: 14 }}>
+            <View style={{ marginTop: 12, alignItems: 'center', gap: 6, borderWidth: 1, borderColor: C.bds, borderRadius: 24, padding: 14 }}>
               <Text style={type(11, 600, { ls: 0.1, color: C.t3 })}>UZMANA GÖSTERECEĞİN GİRİŞ KODU</Text>
               <Text testID="job-code" style={type(30, 600, { family: 'mono', ls: 0.1 })}>{d.job.checkin_code}</Text>
             </View>
@@ -93,7 +93,7 @@ export default function ServiceDetailRoute() {
             </View>
           ))}
           {d.reportDocuments?.length ? (
-            <View testID="job-report-docs" style={{ marginTop: 12, gap: 6, borderWidth: 1, borderColor: tint.info(0.3), borderRadius: 16, padding: 12 }}>
+            <View testID="job-report-docs" style={{ marginTop: 12, gap: 6, borderWidth: 1, borderColor: tint.info(0.3), borderRadius: 24, padding: 12 }}>
               <Text style={type(11, 600, { ls: 0.1, color: C.info })}>RAPOR DOSYASI · BELGE KASASI</Text>
               <Text style={type(12, 400, { color: C.t2, lh: 1.45 })}>Şube: {d.reportDocuments[0]!.site_name}{d.reportDocuments[0]!.task_title ? ` · Görev: ${d.reportDocuments[0]!.task_title}` : ''}</Text>
               {d.reportDocuments.map(v => (

@@ -5,8 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueue } from '../api/queue';
 import { useSession } from '../api/session';
 import { goBack } from '../state/app';
-import { C, glass, tint, type } from '../theme';
+import { C, glass, soft, tint, type } from '../theme';
 import { useApi } from '../api/useApi';
+import { Backdrop, BrandMark } from './Brand';
 import { BackIcon, BellIcon } from './Icons';
 import { Tap } from './ui';
 
@@ -39,6 +40,7 @@ export function Screen({ children, title, titleEn, gap = 12, contentStyle, onRef
   const scrollPad = Platform.OS === 'web' ? ({ scrollPaddingTop: head + 8, scrollPaddingBottom: TAB_CLEARANCE } as unknown as ViewStyle) : null;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <Backdrop />
       <ScrollView
         style={[{ flex: 1 }, scrollPad]}
         contentContainerStyle={[{ paddingTop: head + 10, paddingHorizontal: 16, paddingBottom: TAB_CLEARANCE + insets.bottom, gap }, contentStyle]}
@@ -50,7 +52,7 @@ export function Screen({ children, title, titleEn, gap = 12, contentStyle, onRef
       </ScrollView>
       {noHeader ? null : (
       <View onLayout={e => setHead(Math.round(e.nativeEvent.layout.height))}
-        style={[{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, borderBottomWidth: 1, borderBottomColor: C.bd, zIndex: 5 }, glass]}>
+        style={[{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, zIndex: 5 }, soft, glass]}>
         {title === undefined ? <BrandHeader /> : <SubHeader title={title} titleEn={titleEn} siteId={siteId} siteLine={siteLine} />}
       </View>
       )}
@@ -95,9 +97,7 @@ function BrandHeader() {
   const full = company ? `${company.name}${siteName ? ` · ${siteName}` : ''}` : 'GoverHub';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 2, paddingHorizontal: 16, paddingBottom: 10 }}>
-      <View style={{ width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: C.accent }}>
-        <Text style={type(18, 800, { color: C.ink })}>G</Text>
-      </View>
+      <BrandMark size={40} />
       {/* The whole business and site name stays reachable on a narrow phone: two lines, then the site line; tap = switch site / account. */}
       <Tap testID="header-context" accessibilityLabel={full} onPress={() => router.push('/more')} style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
         <Text numberOfLines={2} style={type(16, 700, { ls: -0.015, lh: 1.2 })}>{company?.name ?? 'GoverHub'}</Text>
@@ -131,7 +131,7 @@ function NotificationBell({ companyId }: { companyId: string }) {
   const unread = q.data?.unread ?? 0;
   return (
     <Tap testID="home-bell" accessibilityLabel={unread ? `${unread} okunmamış bildirim` : 'Bildirimler'} onPress={() => router.push('/notifications')}
-      style={{ width: 44, height: 44, borderRadius: 14, borderWidth: 1, borderColor: C.bd, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}>
+      style={[{ width: 46, height: 46, borderRadius: 999, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }, soft]}>
       <BellIcon size={19} color={unread ? C.t1 : C.t2} />
       {unread ? (
         <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 19, height: 19, borderRadius: 999, paddingHorizontal: 4, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
@@ -147,7 +147,7 @@ function SubHeader({ title, titleEn, siteId, siteLine }: { title: string; titleE
   const siteName = siteLine || (siteId ? company?.sites.find(s => s.id === siteId)?.name : null);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 2, paddingHorizontal: 16, paddingBottom: 10 }}>
-      <Tap accessibilityLabel="Geri" onPress={goBack} style={{ width: 44, height: 44, borderRadius: 14, borderWidth: 1, borderColor: C.bd, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}>
+      <Tap accessibilityLabel="Geri" onPress={goBack} style={[{ width: 46, height: 46, borderRadius: 999, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }, soft]}>
         <BackIcon />
       </Tap>
       <View style={{ flex: 1, minWidth: 0 }}>

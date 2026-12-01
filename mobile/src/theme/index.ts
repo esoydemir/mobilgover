@@ -22,11 +22,15 @@ const mix = (name: ColorName) => (a: number) => {
 /** Tinted fills used for status chips and callouts. `white` is the neutral overlay: dark on light, light on dark. */
 export const tint = { lime: mix('lime'), crit: mix('crit'), warn: mix('warn'), info: mix('info'), white: mix('t1') };
 
+/** Ortak yüzey: kenarlık yok; ayrımı beyazlık farkı ve çok yumuşak gölge yapar. Köşeler dıştan içe küçülür. */
+export const soft = { boxShadow: '0 10px 34px rgba(60,80,120,0.09)' } as const;
+export const R = { sheet: 36, card: 28, inner: 20, pill: 999 } as const;
+
 /** Buzlu cam: yalnız araç çubuğu ve gezinme yüzeylerinde; arkasından kayan içerik hafifçe seçilir. Metin alanları opaktır. */
 export const glass = (web
   ? { backgroundColor: C.glass, backdropFilter: 'blur(18px) saturate(1.5)', WebkitBackdropFilter: 'blur(18px) saturate(1.5)' }
   : { backgroundColor: palette.card }) as { backgroundColor: string };
-export const lift = { boxShadow: `0 10px 30px ${C.shadow}` } as const;
+export const lift = { boxShadow: `0 14px 40px ${C.shadow}` } as const;
 
 export const SEV = {
   crit: { fg: C.crit, bg: tint.crit(0.14), label: 'KRİTİK' },
@@ -48,13 +52,14 @@ type Family = 'inter' | 'mono';
 type Weight = 400 | 500 | 600 | 700 | 800 | 900;
 
 const FAMILIES: Record<Family, Partial<Record<Weight, string>>> = {
+  // Gövde ve başlık tek aile (Geist). Kalınlık en çok 600: daha ağır istekler 600'e iner.
   inter: {
-    400: 'Inter_400Regular',
-    500: 'Inter_500Medium',
-    600: 'Inter_600SemiBold',
-    700: 'Inter_700Bold',
-    800: 'Inter_800ExtraBold',
-    900: 'Inter_900Black',
+    400: 'Geist_400Regular',
+    500: 'Geist_500Medium',
+    600: 'Geist_600SemiBold',
+    700: 'Geist_600SemiBold',
+    800: 'Geist_600SemiBold',
+    900: 'Geist_600SemiBold',
   },
   mono: {
     400: 'JetBrainsMono_400Regular',

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { errorText } from '../api/client';
 import { useSession } from '../api/session';
 import type { Obligation, TaskRow } from '../api/types';
@@ -45,7 +45,7 @@ function NoTasksReason({ companyId, siteId, onCreated }: { companyId: string; si
     : gaps.data?.some(g => g.kind === 'equipment') ? `Uygulanan yükümlülükler var ama görev çıkmadı. ${gaps.data.filter(g => g.kind === 'equipment').map(g => g.message).join(' ')}`
     : 'Uygulanan yükümlülükler var ama bu aralıkta (14 gün) zamanı gelen görev yok; eksik bir bilgi ya da ekipman görünmüyor.';
   return (
-    <View testID="tasks-no-tasks-reason" style={{ borderWidth: 1, borderColor: tint.warn(0.3), backgroundColor: tint.warn(0.06), borderRadius: 18, padding: 15, gap: 10 }}>
+    <View testID="tasks-no-tasks-reason" style={{ borderWidth: 1, borderColor: tint.warn(0.3), backgroundColor: tint.warn(0.06), borderRadius: 28, padding: 15, gap: 10 }}>
       <Text style={type(12.5, 600, { color: C.warn })}>Bu şubede neden görev yok?</Text>
       <Text style={type(12.5, 400, { color: C.t2, lh: 1.5 })}>{why}</Text>
       {msg ? <Text style={type(12, 600, { color: C.lime })}>{msg}</Text> : null}
@@ -73,10 +73,10 @@ export default function TasksRoute() {
   return (
     <Screen title="Görevler" titleEn="Tasks" gap={11} onRefresh={q.reload} refreshing={q.loading}>
       {company ? <Text testID="tasks-context" style={type(12, 500, { color: C.t3 })}>{company.name}{siteName ? ` · ${siteName}` : ''}</Text> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingBottom: 2 }}>
+      {/* Süzgeçler tek satırda yana kayar; liste ilk ekranda başlar. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, flexGrow: 0 }} contentContainerStyle={{ gap: 7, paddingHorizontal: 16, paddingVertical: 2 }}>
         {TASK_FILTERS.map(([k, label]) => <FilterChip key={k} testID={`tasks-filter-${k}`} label={q.data ? `${label} ${buckets[k].length}` : label} px={13} active={filter === k} onPress={() => setFilter(k)} />)}
-      </View>
-      {role && role !== 'staff' ? <GhostButton testID="tasks-bulk-open" label="Toplu görev ata" height={36} size={12} onPress={() => router.push('/tasks-bulk')} style={{ alignSelf: 'flex-start' }} /> : null}
+      </ScrollView>
       <Text testID="tasks-filter-note" style={type(11.5, 400, { color: C.t3, lh: 1.45 })}>{FILTER_NOTE[filter]}</Text>
       {q.stale ? <StaleNote /> : null}
       {q.error ? <ErrorBox message={q.error} onRetry={q.reload} /> : null}
@@ -84,6 +84,7 @@ export default function TasksRoute() {
       {q.data && list.length === 0 ? <Empty title="Bu listede görev yok" body={role === 'staff' ? 'Yalnızca sana atanan görevler görünür.' : undefined} /> : null}
       {q.data && q.data.length === 0 && role !== 'staff' && company && siteId ? <NoTasksReason companyId={company.id} siteId={siteId} onCreated={() => void q.reload()} /> : null}
       {list.map(t => <TaskLine key={t.id} t={t} showAssignee={role !== 'staff'} note={filter === 'critical' ? (() => { const r = criticalReason(t); return `Neden kritik: ${r.why || '—'}. ${r.exit}`; })() : undefined} />)}
+      {role && role !== 'staff' ? <GhostButton testID="tasks-bulk-open" label="Toplu görev ata" height={44} size={13} onPress={() => router.push('/tasks-bulk')} style={{ alignSelf: 'flex-start' }} /> : null}
       <Text style={[type(12, 400, { lh: 1.5, color: C.t3 }), { paddingTop: 8, paddingHorizontal: 4 }]}>
         "Yapıldı" ile "uygun" ayrı gösterilir: limit dışı sonuç da kayda geçer ve uygunsuzluk olarak izlenir.
       </Text>

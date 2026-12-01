@@ -37,7 +37,7 @@ export function CaseBox({ s }: { s: any }) {
   if (!s) return null;
   const row = (k: string, v: string) => <Text key={k} style={type(12, 500, { color: C.t2, lh: 1.45 })}><Text style={type(12, 700, { color: C.t1 })}>{k}: </Text>{v}</Text>;
   return (
-    <View style={{ borderWidth: 1, borderColor: tint.info(0.3), backgroundColor: tint.info(0.05), borderRadius: 14, padding: 11, gap: 3 }}>
+    <View style={{ borderWidth: 1, borderColor: tint.info(0.3), backgroundColor: tint.info(0.05), borderRadius: 22, padding: 11, gap: 3 }}>
       <Text style={type(10, 700, { ls: 0.08, color: C.info })}>VAKA PAYLAŞIMI · ANONİM</Text>
       {s.hazard ? row('Konu', s.hazard) : null}
       {s.risk ? row('Risk', s.risk) : null}
@@ -72,7 +72,7 @@ export function Reactions({ p }: { p: Post }) {
 
 export function PostCard({ p, onPress }: { p: Post; onPress?: () => void }) {
   return (
-    <Tap testID={`net-post-${p.id}`} onPress={onPress ?? (() => router.push(`/network/post/${p.id}`))} style={{ borderWidth: 1, borderColor: p.status === 'draft' ? tint.warn(0.35) : C.bd, borderRadius: 16, backgroundColor: C.card, padding: 15, gap: 9 }}>
+    <Tap testID={`net-post-${p.id}`} onPress={onPress ?? (() => router.push(`/network/post/${p.id}`))} style={{ borderWidth: 1, borderColor: p.status === 'draft' ? tint.warn(0.35) : C.bd, borderRadius: 24, backgroundColor: C.card, padding: 15, gap: 9 }}>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
         <Tap testID={`net-author-${p.id}`} accessibilityLabel={`${p.authorName} profili`} onPress={() => router.push(`/network/p/${p.authorId}`)} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', flex: 1 }}>
         <Avatar userId={p.authorId} has={p.authorPhoto} name={p.authorName} size={36} />
@@ -101,7 +101,7 @@ export function ReportBox({ targetType, targetId, onDone }: { targetType: 'post'
   const [done, setDone] = useState(false);
   if (done) return <Text style={type(12, 500, { color: C.lime })}>Şikâyet moderasyona iletildi.</Text>;
   return (
-    <View style={{ gap: 8, borderWidth: 1, borderColor: tint.crit(0.25), borderRadius: 16, padding: 12 }}>
+    <View style={{ gap: 8, borderWidth: 1, borderColor: tint.crit(0.25), borderRadius: 24, padding: 12 }}>
       <Text style={type(12, 600, { color: C.t2 })}>Neden şikâyet ediyorsun?</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {REPORT_REASONS.map(([k, l]) => <FilterChip key={k} testID={`net-report-${k}`} label={l} px={11} active={reason === k} onPress={() => setReason(k)} />)}

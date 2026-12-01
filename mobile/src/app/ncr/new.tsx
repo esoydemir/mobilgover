@@ -52,7 +52,7 @@ export default function NewNcrRoute() {
         <Eyebrow>ÖNEM</Eyebrow>
         {SEVERITIES.map(([k, l, d]) => (
           <Tap key={k} testID={`ncr-new-sev-${k}`} onPress={() => setSeverity(k)} accessibilityRole="radio" accessibilityState={{ selected: severity === k }}
-            style={{ borderWidth: 1, borderColor: severity === k ? (k === 'critical' ? tint.crit(0.45) : tint.lime(0.4)) : C.bd, backgroundColor: severity === k ? (k === 'critical' ? tint.crit(0.07) : tint.lime(0.06)) : C.chip, borderRadius: 16, padding: 12 }}>
+            style={{ borderWidth: 1, borderColor: severity === k ? (k === 'critical' ? tint.crit(0.45) : tint.lime(0.4)) : C.bd, backgroundColor: severity === k ? (k === 'critical' ? tint.crit(0.07) : tint.lime(0.06)) : C.chip, borderRadius: 24, padding: 12 }}>
             <Text style={type(13.5, 600, { color: severity === k ? (k === 'critical' ? C.crit : C.lime) : C.t1 })}>{l}</Text>
             <Text style={type(11.5, 400, { color: C.t3 })}>{d}</Text>
           </Tap>

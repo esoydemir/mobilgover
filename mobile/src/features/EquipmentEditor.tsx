@@ -44,7 +44,7 @@ export function EquipmentEditor() {
       {list.error ? <ErrorBox message={list.error} onRetry={list.reload} /> : null}
       {list.data && list.data.length === 0 ? <Text style={type(12.5, 400, { color: C.t2 })}>Henüz ekipman yok. Sıcaklık kontrolü uygulanan şubelerde her soğutucu için ayrı görev oluşturulur.</Text> : null}
       {(list.data ?? []).map(e => <EquipmentRow key={e.id} e={e} onSaved={list.reload} />)}
-      <View style={{ borderWidth: 1, borderColor: C.bd, borderRadius: 20, padding: 15, gap: 10, backgroundColor: C.card }}>
+      <View style={{ boxShadow: '0 10px 34px rgba(60,80,120,0.09)', borderRadius: 20, padding: 15, gap: 10, backgroundColor: C.card }}>
         <Text style={type(13.5, 600)}>Ekipman ekle</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
           {TYPES.map(t => (
@@ -86,7 +86,7 @@ function EquipmentRow({ e, onSaved }: { e: Equipment; onSaved: () => void }) {
   };
 
   return (
-    <View testID={`eq-row-${e.id}`} style={[s.row, { borderRadius: 18, padding: 14, gap: 10, flexDirection: 'column', alignItems: 'stretch', opacity: e.active ? 1 : 0.72 }]}>
+    <View testID={`eq-row-${e.id}`} style={[s.row, { borderRadius: 28, padding: 14, gap: 10, flexDirection: 'column', alignItems: 'stretch', opacity: e.active ? 1 : 0.72 }]}>
       <Tap onPress={() => setOpen(v => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityLabel={`${e.name} düzenle`}>
         <View style={{ flex: 1 }}>
           <Text style={type(14, 600)}>{e.name}</Text>

@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, errorText } from '../api/client';
 import { useSession } from '../api/session';
+import { BrandMark } from '../components/Brand';
 import { EnvBadge } from '../components/Screen';
 import { ErrorBox, Field } from '../components/states';
 import { GhostButton, PrimaryButton } from '../components/ui';
-import { C, tint, type } from '../theme';
+import { C, soft, tint, type } from '../theme';
 
 /** E-mail sign-in with a one-time code; administrators add an authenticator code. */
 export default function LoginRoute() {
@@ -19,6 +20,9 @@ export default function LoginRoute() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Açılış: manzara, kısa söz, tek kart. Klavye açıkken ve sonraki adımlarda görsel kısalır.
+  const height = useWindowDimensions().height;
+  const hero = Math.round(Math.min(step === 'email' ? 360 : 230, Math.max(190, height * (step === 'email' ? 0.43 : 0.28))));
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setError(null);
     try { await fn(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
@@ -26,17 +30,20 @@ export default function LoginRoute() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 48, paddingHorizontal: 22, paddingBottom: 40, gap: 16 }} keyboardShouldPersistTaps="handled">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: C.accent }}>
-            <Text style={type(24, 800, { color: C.ink })}>G</Text>
-          </View>
-          <View style={{ gap: 4 }}>
-            <Text style={type(22, 600, { ls: -0.03 })}>GoverHub</Text>
-            <EnvBadge />
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+        <View style={{ height: hero, backgroundColor: '#04131F', overflow: 'hidden' }}>
+          <Image source={require('../../assets/design/col.webp')} resizeMode="cover" accessibilityIgnoresInvertColors style={{ position: 'absolute', left: 0, right: 0, bottom: 0, width: '100%', height: hero * 1.55 }} />
+          <View style={{ flex: 1, paddingTop: insets.top + 18, paddingHorizontal: 24, paddingBottom: 54, justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <BrandMark size={46} />
+              <Text style={type(22, 600, { ls: -0.03, color: '#FFFFFF' })}>GoverHub</Text>
+            </View>
+            {step === 'email' ? <Text style={[type(34, 600, { ls: -0.045, lh: 1.08, color: '#FFFFFF' }), { textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 14 }]}>{'İşin kaydı,\nkanıtıyla.'}</Text> : null}
           </View>
         </View>
-        <Text style={[type(22, 700, { ls: -0.02, lh: 1.2 }), { marginTop: 14 }]}>
+        <View style={[{ marginTop: -34, marginHorizontal: 12, borderRadius: 36, backgroundColor: C.card, padding: 22, gap: 15 }, soft]}>
+        <EnvBadge />
+        <Text style={type(24, 600, { ls: -0.035, lh: 1.2 })}>
           {step === 'email' ? 'E-posta ile giriş' : step === 'code' ? 'Kodu gir' : 'Kimlik doğrulayıcı kodu'}
         </Text>
         <Text style={type(14, 400, { lh: 1.5, color: C.t2 })}>
@@ -67,7 +74,7 @@ export default function LoginRoute() {
                 if (r.mfaTicket) { setTicket(r.mfaTicket); setCode(''); setStep('mfa'); }
               })} />
             {env?.mode === 'demo' && env.mailTransport === 'dev_outbox' && (
-              <View style={{ borderWidth: 1, borderColor: tint.warn(0.3), backgroundColor: tint.warn(0.06), borderRadius: 16, padding: 14, gap: 10 }}>
+              <View style={{ borderWidth: 1, borderColor: tint.warn(0.3), backgroundColor: tint.warn(0.06), borderRadius: 24, padding: 14, gap: 10 }}>
                 <Text style={type(12, 400, { lh: 1.5, color: C.t2 })}>Demo ortamında e-posta gönderilmez; kod sunucunun geliştirme kutusunda tutulur. Bu düğme pilot ortamında yoktur.</Text>
                 <GhostButton label="Demo kutusundan kodu getir" height={40} size={12.5} color={C.warn} border={tint.warn(0.4)}
                   onPress={() => run(async () => {
@@ -87,6 +94,7 @@ export default function LoginRoute() {
           </>
         )}
         {error ? <ErrorBox message={error} /> : null}
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );

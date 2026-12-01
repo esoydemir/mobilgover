@@ -51,7 +51,7 @@ export default function ShareCaseRoute() {
           <CaseBox s={preview.snapshot} />
           <Text style={type(13, 400, { lh: 1.5 })}>{preview.snapshot.summary}</Text>
           {preview.issues.length ? (
-            <View testID="case-issues" style={{ borderWidth: 1, borderColor: tint.crit(0.35), borderRadius: 12, padding: 10, gap: 3 }}>
+            <View testID="case-issues" style={{ borderWidth: 1, borderColor: tint.crit(0.35), borderRadius: 18, padding: 10, gap: 3 }}>
               <Text style={type(12, 700, { color: C.crit })}>Paylaşılamaz: kişisel ya da ticari bilgi bulundu</Text>
               {preview.issues.map((i, n) => <Text key={n} style={type(12, 500, { color: C.crit })}>• {FIELD_LABEL[i.field] ?? i.field}: {i.type}</Text>)}
             </View>

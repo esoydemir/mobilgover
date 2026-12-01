@@ -43,7 +43,7 @@ export default function NcrsRoute() {
       {q.data && rows.length === 0 ? <Empty title={status === 'closed' ? 'Kapalı kayıt yok' : status === 'mine' ? 'Sana atanan açık kayıt yok' : 'Açık uygunsuzluk yok'}
         body={role === 'staff' && status !== 'closed' ? 'Yalnızca sana atanan ya da aksiyonu sende olan kayıtlar görünür.' : undefined} /> : null}
       {rows.map(n => (
-        <Tap key={n.id} testID={`ncr-row-${n.id}`} onPress={() => router.push(`/ncr/${n.id}`)} style={{ borderWidth: 1, borderColor: n.overdue ? tint.crit(0.35) : n.risk_level === 'high' || n.risk_level === 'critical' ? tint.crit(0.25) : C.bd, borderRadius: 16, backgroundColor: C.card, padding: 15, gap: 8 }}>
+        <Tap key={n.id} testID={`ncr-row-${n.id}`} onPress={() => router.push(`/ncr/${n.id}`)} style={{ borderWidth: 1, borderColor: n.overdue ? tint.crit(0.35) : n.risk_level === 'high' || n.risk_level === 'critical' ? tint.crit(0.25) : C.bd, borderRadius: 24, backgroundColor: C.card, padding: 15, gap: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <Pill label={RISK[n.risk_level]![0]} fg={RISK[n.risk_level]![1]} bg={RISK[n.risk_level]![2]} />
             {n.status === 'awaiting_verification' ? <Pill label="DOĞRULAMA BEKLİYOR" fg={C.lime} bg={tint.lime(0.12)} /> : null}

@@ -107,7 +107,7 @@ function ProfileCard({ v }: { v: ProfileView }) {
           <Text style={[type(11, 400, { color: C.t3, lh: 1.45 }), { marginTop: 10 }]}>{v.serviceHistory.note}</Text>
         </Card>
       ) : null}
-      <View style={{ borderWidth: 1, borderColor: tint.info(0.3), backgroundColor: tint.info(0.06), borderRadius: 16, padding: 13 }}>
+      <View style={{ borderWidth: 1, borderColor: tint.info(0.3), backgroundColor: tint.info(0.06), borderRadius: 24, padding: 13 }}>
         <Text style={type(12.5, 600, { color: C.info, lh: 1.45 })}>{v.disclaimer}</Text>
       </View>
     </>

@@ -97,7 +97,7 @@ export function MessageThread({ requestId, profileId, provider }: { requestId: s
       {!q.data && q.loading ? <Loading /> : null}
       {q.data?.messages.length === 0 ? <Text style={type(12, 400, { color: C.t2 })}>Henüz mesaj yok.</Text> : null}
       {(q.data?.messages ?? []).map(m => (
-        <View key={m.id} style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '88%', borderRadius: 14, padding: 10, backgroundColor: m.mine ? tint.lime(0.12) : C.card, borderWidth: 1, borderColor: C.bd }}>
+        <View key={m.id} style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '88%', borderRadius: 22, padding: 10, backgroundColor: m.mine ? tint.lime(0.12) : C.card, borderWidth: 1, borderColor: C.bd }}>
           <Text style={type(13, 400, { lh: 1.4 })}>{m.body}</Text>
           <Text style={type(10, 400, { color: C.t3 })}>{m.side === 'business' ? 'İşletme' : 'Uzman'} · {fmtDateTime(m.at)}</Text>
         </View>

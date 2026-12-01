@@ -50,7 +50,7 @@ export function ActivityPicker({ onContinue }: { onContinue: (r: Result) => void
           const on = picked.includes(i.code);
           return (
             <Tap key={i.code} testID={`nace-${i.code}`} onPress={() => toggle(i.code)} accessibilityState={{ selected: on }}
-              style={{ borderWidth: 1, borderRadius: 16, padding: 13, gap: 3, borderColor: on ? tint.lime(0.45) : C.bds, backgroundColor: on ? tint.lime(0.1) : C.card }}>
+              style={{ borderWidth: 1, borderRadius: 24, padding: 13, gap: 3, borderColor: on ? tint.lime(0.45) : C.bds, backgroundColor: on ? tint.lime(0.1) : C.card }}>
               <Text style={type(12, 700, { color: on ? C.lime : C.t2 })}>{i.code}</Text>
               <Text style={type(13.5, 500, { lh: 1.4 })}>{i.title}</Text>
             </Tap>
@@ -62,7 +62,7 @@ export function ActivityPicker({ onContinue }: { onContinue: (r: Result) => void
       <Field label="Listede yoksa NACE kodu" testID="nace-manual" value={manual} onChangeText={t => { setManual(t); setConfirmed(false); }} placeholder="ör. 47.11" />
 
       {codes.length > 0 && (
-        <View style={{ borderWidth: 1, borderColor: C.bd, borderRadius: 18, backgroundColor: C.card, padding: 14, gap: 8 }}>
+        <View style={{ boxShadow: '0 10px 34px rgba(60,80,120,0.09)', borderRadius: 28, backgroundColor: C.card, padding: 14, gap: 8 }}>
           <Text style={type(13, 600)}>Faaliyetin şöyle kaydedilecek:</Text>
           {codes.map(c => <Text key={c} style={type(13, 400, { lh: 1.45, color: C.t2 })}>• {c}{titleOf(c) ? ` — ${titleOf(c)}` : ' — listede yok, incelemeye gider'}</Text>)}
           <Tap testID="nace-confirm" onPress={() => setConfirmed(v => !v)} accessibilityState={{ checked: confirmed }}

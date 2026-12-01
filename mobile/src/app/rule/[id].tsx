@@ -135,7 +135,7 @@ export default function RuleEditorRoute() {
           {rows.map((r, i) => {
             const fd = factOf(r.fact);
             return (
-              <View key={i} style={{ gap: 6, borderWidth: 1, borderColor: C.bd, borderRadius: 14, padding: 10 }}>
+              <View key={i} style={{ gap: 6, borderWidth: 1, borderColor: C.bd, borderRadius: 22, padding: 10 }}>
                 <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                   {(facts.data ?? []).map(x => <FilterChip key={x.key} testID={`rule-fact-${i}-${x.key}`} label={x.label} px={10} active={r.fact === x.key}
                     onPress={() => setRows(rs => rs.map((y, j) => (j === i ? { fact: x.key, op: 'eq', value: x.type === 'boolean' ? 'true' : '' } : y)))} />)}

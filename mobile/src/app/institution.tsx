@@ -28,7 +28,7 @@ export default function InstitutionRoute() {
     <Screen title="Kurum görünümü" titleEn="Institution (synthetic)" gap={11} onRefresh={q.reload} refreshing={q.loading}>
       {q.error ? <ErrorBox message={q.error} onRetry={q.reload} /> : !v ? <Loading /> : (
         <>
-          <View style={{ borderWidth: 1, borderColor: tint.warn(0.4), backgroundColor: tint.warn(0.08), borderRadius: 16, padding: 12, gap: 4 }}>
+          <View style={{ borderWidth: 1, borderColor: tint.warn(0.4), backgroundColor: tint.warn(0.08), borderRadius: 24, padding: 12, gap: 4 }}>
             <Text testID="inst-label" style={type(11, 800, { ls: 0.08, color: C.warn })}>{v.label}</Text>
             <Text style={type(12, 400, { color: C.t2, lh: 1.45 })}>{v.note}</Text>
           </View>

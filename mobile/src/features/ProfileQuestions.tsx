@@ -99,7 +99,7 @@ export function ProfileQuestions({ onSaved, submitLabel = 'Kaydet', focus }: { o
                   const on = val === v && (v !== undefined || item.key in answers);
                   return (
                     <Tap key={label} testID={`fact-${item.key}-${label}`} onPress={() => set(v)} accessibilityState={{ selected: on }}
-                      style={{ flex: 1, height: 42, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
+                      style={{ flex: 1, height: 42, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
                         borderColor: on ? tint.lime(0.45) : C.bds, backgroundColor: on ? tint.lime(0.1) : C.chip }}>
                       <Text style={type(12.5, 600, { color: on ? C.lime : C.t2 })}>{label}</Text>
                     </Tap>

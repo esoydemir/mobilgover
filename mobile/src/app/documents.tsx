@@ -33,7 +33,7 @@ export default function DocumentsRoute() {
       {docs.map(d => {
         const st = DOC_STATUS[d.status] ?? DOC_STATUS.no_file!;
         return (
-          <Tap key={d.id} testID={`doc-${d.id}`} onPress={() => router.push(`/documents/${d.id}`)} style={{ borderWidth: 1, borderColor: C.bd, borderRadius: 16, backgroundColor: C.card, padding: 14, gap: 8 }}>
+          <Tap key={d.id} testID={`doc-${d.id}`} onPress={() => router.push(`/documents/${d.id}`)} style={{ boxShadow: '0 10px 34px rgba(60,80,120,0.09)', borderRadius: 24, backgroundColor: C.card, padding: 14, gap: 8 }}>
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <Pill label={st[0]} fg={st[1]} bg={st[2]} />
               {d.expiring ? <Pill label="SÜRESİ YAKLAŞIYOR" fg={C.warn} bg={C.chip} /> : null}

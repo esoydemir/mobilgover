@@ -84,15 +84,17 @@ export function TabBar() {
     : !company ? ((me?.platformRoles.length ?? 0) > 0 ? PLATFORM_TABS : PROVIDER_TABS)
     : role === 'staff' ? STAFF_TABS : TABS;
   if (typing) return null;
+  // Her sekme adını yazar; seçili olan koyu hapa, "Sıradaki kontrol" neon hapa döner.
   return (
     <View accessibilityRole="tablist" testID="tab-bar" style={[styles.bar, { bottom: Math.max(10, insets.bottom) }, glass, lift]}>
       {tabs.map(({ key, label, short, Icon, isActive, go }) => {
-        const active = isActive(path);
+        const active = isActive(path), next = key === 'next';
+        const fg = active ? C.ink : next ? C.onNeon : C.t2;
         return (
           <Tap key={key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }} onPress={go}
-            style={{ flex: 1, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: active ? C.accent : 'transparent' }}>
-            <Icon size={21} color={active ? C.ink : C.t2} />
-            <Text numberOfLines={1} style={type(11, active ? 700 : 600, { color: active ? C.ink : C.t2 })}>{short ?? label}</Text>
+            style={{ flex: 1, height: 54, borderRadius: 999, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: active ? C.accent : next ? C.neon : 'transparent' }}>
+            <Icon size={21} color={fg} />
+            <Text numberOfLines={1} style={type(11, 600, { color: fg })}>{short ?? label}</Text>
           </Tap>
         );
       })}
@@ -101,8 +103,5 @@ export function TabBar() {
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    position: 'absolute', left: 10, right: 10, height: 64, paddingHorizontal: 6, gap: 2,
-    flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.bd, borderRadius: 16,
-  },
+  bar: { position: 'absolute', left: 10, right: 10, height: 66, paddingHorizontal: 6, gap: 2, flexDirection: 'row', alignItems: 'center', borderRadius: 999 },
 });

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { errorText } from '../api/client';
 import { useSession } from '../api/session';
 import { useApi } from '../api/useApi';
@@ -30,7 +30,7 @@ export function AdminLegacy({ rulesOnly = false }: { rulesOnly?: boolean }) {
   const roles = me?.platformRoles ?? [];
   const desktop = useDesktop();
   // /admin?list=verifications|authorizations: ana sayfadaki sayaçtan gelen, yalnız o kayıtları gösteren görünüm.
-  const { list } = useLocalSearchParams<{ list?: string }>();
+  const { list, tab: tabParam } = useLocalSearchParams<{ list?: string; tab?: string }>();
   const only = list === 'verifications' || list === 'authorizations' ? list : null;
   const [status, setStatus] = useState<'in_review' | 'approved' | 'published' | 'draft' | 'rejected' | 'withdrawn'>('in_review');
   const rules = useApi<RuleVersion[]>(roles.some(r => r.startsWith('rule_') || r === 'platform_admin') ? `/admin/rule-versions?status=${status}` : null);
@@ -50,22 +50,32 @@ export function AdminLegacy({ rulesOnly = false }: { rulesOnly?: boolean }) {
   // Warn only when the server really refuses platform actions without the second factor (env.platformMfaRequired); unknown policy → warn.
   const mfaMissing = !me?.mfaSatisfied && env?.platformMfaRequired !== false;
 
+  // Telefon yönetimi tek uzun sayfa değil: açılış (Bugün) ve her iş için ayrı sekme. Sekme adreste durur (?tab=).
+  const tabs = ([['today', 'Bugün', true], ['rules', 'Kurallar', roles.some(r => r.startsWith('rule_') || r === 'platform_admin')], ['market', 'Pazar', roles.includes('marketplace_reviewer')],
+    ['roles', 'Roller', roles.includes('platform_admin')], ['audit', 'Denetim kaydı', roles.includes('platform_admin')]] as const).filter(t => t[2]);
+  const tab = tabs.find(t => t[0] === tabParam)?.[0] ?? 'today';
+  const whole = !only && !rulesOnly;
+  const show = (k: typeof tab) => !whole || tab === k;
+
   return (
-    <Screen noHeader={rulesOnly} title={only ? 'Yönetim · pazar yeri' : 'Yönetim'} titleEn="Platform" contentStyle={desktop ? { maxWidth: 1240, width: '100%', alignSelf: 'center' } : undefined}>
+    <Screen noHeader={rulesOnly} title={only ? 'Yönetim · pazar yeri' : tab === 'today' ? undefined : 'Yönetim'} titleEn="Platform" contentStyle={desktop ? { maxWidth: 1240, width: '100%', alignSelf: 'center' } : undefined}>
+      {whole && tabs.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, flexGrow: 0 }} contentContainerStyle={{ gap: 7, paddingHorizontal: 16, paddingVertical: 2 }}>
+          {tabs.map(([k, label]) => <FilterChip key={k} testID={`admin-tab-${k}`} label={label} px={15} active={tab === k} onPress={() => router.setParams({ tab: k })} />)}
+        </ScrollView>
+      ) : null}
       {mfaMissing ? (
-        <View style={{ borderWidth: 1, borderColor: tint.warn(0.35), backgroundColor: tint.warn(0.06), borderRadius: 16, padding: 13, gap: 8 }}>
+        <View style={{ borderWidth: 1, borderColor: tint.warn(0.35), backgroundColor: tint.warn(0.06), borderRadius: 24, padding: 13, gap: 8 }}>
           <Text testID="admin-mfa-warning" style={type(12.5, 600, { color: C.warn, lh: 1.45 })}>Bu oturum ek doğrulamadan geçmedi. Ek doğrulama tamamlanana kadar sunucu platform listelerini ve işlemlerini (onay, ret, atama, yayın) reddeder.</Text>
           <GhostButton testID="admin-mfa-setup" label={me?.mfaEnabled ? 'Ek doğrulamayı tamamla' : 'Ek doğrulamayı kur'} height={38} size={12} onPress={() => router.push('/account')} />
         </View>
       ) : null}
       {error ? <ErrorBox message={error} /> : null}
       {only ? <GhostButton testID="admin-back-home" label="‹ Bekleyen işlere dön" height={38} size={12} onPress={() => router.replace('/admin')} /> : null}
-      {!only && !rulesOnly && roles.length > 0 ? <AdminHome /> : null}
-      {!only && !rulesOnly && roles.length > 0 ? <GhostButton testID="admin-legislation" label="Mevzuat masasını aç: kuyruk, kaynak, atama, karar ›" height={42} size={12.5} onPress={() => router.push('/legislation')} /> : null}
-      {!only && !rulesOnly && roles.length > 0 ? <PlatformOverview /> : null}
-      <Field testID="admin-reason" label="Gerekçe (onay ve yayın için zorunlu)" value={note} onChangeText={setNote} placeholder="ör. Kaynak metinle karşılaştırıldı" />
+      {whole && tab === 'today' && roles.length > 0 ? <><AdminHome /><PlatformOverview /></> : null}
+      {only || rulesOnly || tab === 'rules' || tab === 'market' ? <Field testID="admin-reason" label={tab === 'market' || only ? 'Gerekçe (her karar için zorunlu)' : 'Gerekçe (onay ve yayın için zorunlu)'} value={note} onChangeText={setNote} placeholder="ör. Kaynak metinle karşılaştırıldı" /> : null}
 
-      {!only && (rules.data || rules.error) ? (
+      {!only && show('rules') && (rules.data || rules.error) ? (
         <>
           <SectionLabel>KURAL SÜRÜMLERİ</SectionLabel>
           {roles.includes('rule_author') ? <PrimaryButton testID="rule-new" label="Yeni kural taslağı yaz" glow={false} height={42} size={12.5} onPress={() => router.push('/rule/new')} /> : null}
@@ -86,7 +96,7 @@ export function AdminLegacy({ rulesOnly = false }: { rulesOnly?: boolean }) {
                   {r.pendingAreaReviews.map(a => {
                     const acc = r.pendingAreaAccess?.find(x => x.area === a);
                     return acc && !acc.canReview ? (
-                      <View key={a} testID={`area-blocked-${a}`} style={{ borderWidth: 1, borderColor: tint.warn(0.35), borderRadius: 14, padding: 10, gap: 3 }}>
+                      <View key={a} testID={`area-blocked-${a}`} style={{ borderWidth: 1, borderColor: tint.warn(0.35), borderRadius: 22, padding: 10, gap: 3 }}>
                         <Text style={type(12, 700, { color: C.warn })}>{a} alanı · bu hesap inceleyemez</Text>
                         <Text style={type(11.5, 400, { color: C.t2, lh: 1.45 })}>{acc.note}</Text>
                         {acc.waiting ? <Text testID={`area-waiting-${a}`} style={type(11.5, 600, { color: C.warn, lh: 1.45 })}>{acc.waiting}</Text> : null}
@@ -125,7 +135,7 @@ export function AdminLegacy({ rulesOnly = false }: { rulesOnly?: boolean }) {
         </>
       ) : null}
 
-      {!rulesOnly && (queue.data || queue.error) ? (
+      {!rulesOnly && show('market') && (queue.data || queue.error) ? (
         <>
           {only ? null : <><SectionLabel>PAZAR YERİ · ÇALIŞMA LİSTELERİ</SectionLabel><MarketOps /></>}
           {only === 'authorizations' ? null : <SectionLabel>PAZAR YERİ · BEKLEYEN BELGELER</SectionLabel>}
@@ -163,7 +173,8 @@ export function AdminLegacy({ rulesOnly = false }: { rulesOnly?: boolean }) {
           ))}
         </>
       ) : null}
-      {!only && !rulesOnly && roles.includes('platform_admin') ? <><PlatformRoles /><AuditTrail /></> : null}
+      {whole && tab === 'roles' && roles.includes('platform_admin') ? <PlatformRoles /> : null}
+      {whole && tab === 'audit' && roles.includes('platform_admin') ? <AuditTrail /> : null}
       {roles.length === 0 ? <Text style={type(12.5, 400, { color: C.t2 })}>Platform rolün yok.</Text> : null}
     </Screen>
   );
