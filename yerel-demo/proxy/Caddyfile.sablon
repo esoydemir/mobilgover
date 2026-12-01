@@ -27,6 +27,19 @@
 	# Mobil uygulamanın web derlemesi.
 	handle {
 		root * /srv/web
+		# Önbellek: adında içerik özeti olan derleme dosyaları kalıcıdır. Geri kalan her şey (index.html,
+		# yazı tipleri, bulunamayan yolun düştüğü sayfa) her açılışta sunucuya sorulur; yoksa tarayıcı
+		# güncellemeden sonra da eski ekranı açabilir.
+		@degismez {
+			path /_expo/static/* /assets/*
+			file
+		}
+		@sorulur not {
+			path /_expo/static/* /assets/*
+			file
+		}
+		header @degismez Cache-Control "public, max-age=31536000, immutable"
+		header @sorulur Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
 	}
