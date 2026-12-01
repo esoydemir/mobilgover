@@ -1,14 +1,27 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { C, R, SEV, eyebrow, soft, tint, type, type Sev } from '../theme';
 
 export const nativeDriver = Platform.OS !== 'web';
+
+/** İşletim sisteminde "hareketi azalt" açıksa true: giriş animasyonu, nabız ve basış küçülmesi kapanır. */
+export function useReduceMotion() {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then(v => { if (live) setReduce(v); }).catch(() => undefined);
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', v => setReduce(v));
+    return () => { live = false; sub.remove(); };
+  }, []);
+  return reduce;
+}
 
 /** Pressable with the prototype's subtle press feedback. */
 /** iPhone HIG minimum touch target. react-native-web ignores `hitSlop`, so the size is real, not a slop. */
 export const MIN_TAP = 44;
 
 export function Tap({ style, children, disabled, ...rest }: PressableProps & { style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+  const reduce = useReduceMotion();
   // react-native-web `accessibilityState`i okumaz: seçili/açık/işaretli durumu ekran okuyucuya aria ile verilir.
   const st = rest.accessibilityState, role = rest.accessibilityRole ?? 'button';
   const aria = Platform.OS === 'web' && st ? {
@@ -21,7 +34,7 @@ export function Tap({ style, children, disabled, ...rest }: PressableProps & { s
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
-      style={({ pressed }) => [{ minHeight: MIN_TAP, minWidth: MIN_TAP }, style, pressed && !disabled && { opacity: 0.85, transform: [{ scale: 0.97 }] }]}
+      style={({ pressed }) => [{ minHeight: MIN_TAP, minWidth: MIN_TAP }, style, pressed && !disabled && (reduce ? { opacity: 0.85 } : { opacity: 0.85, transform: [{ scale: 0.97 }] })]}
       {...rest}
       {...(aria as object)}
     >
@@ -104,10 +117,11 @@ export function FilterChip({ label, active, onPress, px = 15, testID }: { label:
       onPress={onPress}
       accessibilityState={{ selected: active }}
       style={{
-        minHeight: MIN_TAP, paddingHorizontal: px, borderRadius: R.pill, justifyContent: 'center', backgroundColor: active ? C.accent : C.card,
+        minHeight: MIN_TAP, paddingHorizontal: px, paddingVertical: 6, borderRadius: R.pill, justifyContent: 'center', backgroundColor: active ? C.accent : C.card, maxWidth: '100%',
       }}
     >
-      <Text style={type(13, active ? 700 : 600, { color: active ? C.ink : C.t2 })}>{label}</Text>
+      {/* Uzun ad (e-posta, şube) satıra sığmazsa alta kıvrılır; çip ekrandan taşmaz. */}
+      <Text style={[type(13, active ? 700 : 600, { color: active ? C.ink : C.t2, lh: 1.3 }), { flexShrink: 1 }]}>{label}</Text>
     </Tap>
   );
 }
@@ -198,23 +212,27 @@ export function Bar({ pct, height = 3, color = C.lime, track = C.track, style }:
 /** Looping opacity pulse (notification dot, sync state). */
 export function Pulse({ children }: { children: ReactNode }) {
   const v = useRef(new Animated.Value(1)).current;
+  const reduce = useReduceMotion();
   useEffect(() => {
+    if (reduce) return;
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(v, { toValue: 0.3, duration: 1200, useNativeDriver: nativeDriver }),
       Animated.timing(v, { toValue: 1, duration: 1200, useNativeDriver: nativeDriver }),
     ]));
     loop.start();
     return () => loop.stop();
-  }, [v]);
+  }, [v, reduce]);
   return <Animated.View style={{ opacity: v }}>{children}</Animated.View>;
 }
 
 /** Enter animation: `gh-rise` (fade + 12px lift) from the prototype. */
 export function Rise({ children, delay = 0, duration = 260, style }: { children: ReactNode; delay?: number; duration?: number; style?: StyleProp<ViewStyle> }) {
   const v = useRef(new Animated.Value(0)).current;
+  const reduce = useReduceMotion();
   useEffect(() => {
+    if (reduce) { v.setValue(1); return; }
     Animated.timing(v, { toValue: 1, duration, delay, useNativeDriver: nativeDriver }).start();
-  }, [v, delay, duration]);
+  }, [v, delay, duration, reduce]);
   return (
     <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }]}>
       {children}

@@ -90,7 +90,7 @@ export function TabBar() {
   if (typing) return null;
   // Her sekme adını yazar; seçili olan koyu hapa, "Sıradaki kontrol" neon hapa döner.
   return (
-    <View accessibilityRole="tablist" testID="tab-bar" style={[styles.bar, { bottom: tabBottom(insets.bottom) }, tabs.length <= 3 && { left: 0, right: 0, marginHorizontal: 'auto', width: tabs.length * 132 + 12 }, glass, lift]}>
+    <View accessibilityRole="tablist" testID="tab-bar" style={[styles.bar, { bottom: tabBottom(insets.bottom) }, tabs.length <= 3 && { left: 0, right: 0, marginHorizontal: 'auto', width: tabs.length * 132 + 12, maxWidth: '94%' }, glass, lift]}>
       {tabs.map(({ key, label, short, Icon, isActive, go }) => {
         const active = isActive(path), next = key === 'next';
         const fg = active ? C.ink : next ? C.onNeon : C.t2;

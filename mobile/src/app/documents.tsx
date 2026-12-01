@@ -6,6 +6,7 @@ import { useApi } from '../api/useApi';
 import { Screen } from '../components/Screen';
 import { Empty, ErrorBox, Loading } from '../components/states';
 import { Chevron, FilterChip, Pill, PrimaryButton, Tap } from '../components/ui';
+import { StatusTag } from '../components/premium';
 import { DOC_STATUS, DOC_TYPE, fmtDay, issuerLine, type IssuerCheck } from '../features/documents';
 import { C, type } from '../theme';
 
@@ -36,11 +37,11 @@ export default function DocumentsRoute() {
           <Tap key={d.id} testID={`doc-${d.id}`} onPress={() => router.push(`/documents/${d.id}`)} style={{ boxShadow: '0 10px 34px rgba(60,80,120,0.09)', borderRadius: 24, backgroundColor: C.card, padding: 14, gap: 8 }}>
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <Pill label={st[0]} fg={st[1]} bg={st[2]} />
-              {d.expiring ? <Pill label="SÜRESİ YAKLAŞIYOR" fg={C.warn} bg={C.chip} /> : null}
-              {d.pendingReview && d.status !== 'unreviewed' ? <Pill label="YENİ SÜRÜM İNCELEMEDE" fg={C.warn} bg={C.chip} /> : null}
-              {d.endKind === 'none' ? <Pill label="SÜRESİZ" fg={C.t2} bg={C.chip} /> : null}
-              {d.infoNeeded ? <Pill label="TARİH BİLİNMİYOR" fg={C.warn} bg={C.chip} /> : null}
-              {d.sharedReadOnly ? <Pill label="PAYLAŞILDI · YALNIZ OKUMA" fg={C.t2} bg={C.chip} /> : null}
+              {d.expiring ? <StatusTag tone="warn" label="Süresi yaklaşıyor" /> : null}
+              {d.pendingReview && d.status !== 'unreviewed' ? <StatusTag tone="warn" label="Yeni sürüm incelemede" /> : null}
+              {d.endKind === 'none' ? <StatusTag tone="idle" label="Süresiz" /> : null}
+              {d.infoNeeded ? <StatusTag tone="warn" label="Tarih bilinmiyor" /> : null}
+              {d.sharedReadOnly ? <StatusTag tone="idle" label="Paylaşıldı · yalnız okuma" /> : null}
             </View>
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
               <Text style={[type(14, 600), { flex: 1 }]}>{d.title}</Text>

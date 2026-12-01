@@ -3,7 +3,8 @@ import { Text, View } from 'react-native';
 import { errorText } from '../../api/client';
 import { useSession } from '../../api/session';
 import { ErrorBox, Field } from '../../components/states';
-import { Callout, Card, Eyebrow, FilterChip, GhostButton, missingWhy, Pill, PrimaryButton } from '../../components/ui';
+import { Callout, Card, Eyebrow, GhostButton, missingWhy, PrimaryButton } from '../../components/ui';
+import { DecisionGroup, DecisionOption, StatusTag } from '../../components/premium';
 import { C, tint, type } from '../../theme';
 import { fmtDateTime } from '../dates';
 
@@ -39,9 +40,9 @@ export function ProductCard({ product, base, reload, closed, can }: { product: P
         <View key={a.id} style={{ gap: 4, borderTopWidth: 1, borderTopColor: C.bd, paddingTop: 8 }}>
           <Text style={type(14.5, 700)}>{a.product} · {a.quantityUnknown ? 'MİKTAR BİLİNMİYOR' : `${a.quantity}${a.unit ? ' ' + a.unit : ''}`}</Text>
           <View testID={`product-state-${a.id}`} style={{ alignSelf: 'flex-start' }}>
-            {a.state === 'open' ? <Pill label="KARAR BEKLİYOR" fg={C.warn} bg={tint.warn(0.16)} />
-              : a.state === 'held' ? <Pill label="BEKLETMEDE · SON KARAR BEKLİYOR" fg={C.warn} bg={tint.warn(0.16)} />
-                : <Pill label={`SON KARAR: ${a.decision!.label.toLocaleUpperCase('tr')}`} fg={C.lime} bg={tint.lime(0.14)} />}
+            {a.state === 'open' ? <StatusTag tone="warn" label="Karar bekliyor" />
+              : a.state === 'held' ? <StatusTag tone="warn" label="Bekletmede · son karar bekliyor" />
+                : <StatusTag tone="ok" label={`Son karar: ${a.decision!.label}`} />}
           </View>
           <Text style={type(12, 400, { color: C.t2, lh: 1.4 })}>İlk önlem: {a.firstAction}</Text>
           <Text style={type(11.5, 400, { color: C.t3 })}>Değerlendiren: {a.assessor.name}</Text>
@@ -54,11 +55,11 @@ export function ProductCard({ product, base, reload, closed, can }: { product: P
           {a.state !== 'decided' && !closed && can.act && (can.manage || a.assessor.id === me?.userId) ? (
             <View style={{ gap: 8 }}>
               <Text style={type(13, 700, { color: C.warn })}>{a.state === 'held' ? 'Arıza giderilince bu ürün için son karar ver' : 'Karar açık'}{a.assessor.id === me?.userId ? ' · sende' : ` · ${a.assessor.name}`}</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {DECISIONS.filter(([code]) => a.state !== 'held' || code !== 'hold').map(([code, label]) => <FilterChip key={code} testID={`product-pick-${code}`} label={label} px={12} active={pick[a.id] === code} onPress={() => setPick(s => ({ ...s, [a.id]: code }))} />)}
-              </View>
+              <DecisionGroup label="Ürün için karar">
+                {DECISIONS.filter(([code]) => a.state !== 'held' || code !== 'hold').map(([code, label]) => <DecisionOption key={code} testID={`product-pick-${code}`} label={label} selected={pick[a.id] === code} onPress={() => setPick(s => ({ ...s, [a.id]: code }))} />)}
+              </DecisionGroup>
               <Field label="Kararın gerekçesi" testID="product-why" value={why[a.id] ?? ''} onChangeText={t => setWhy(s => ({ ...s, [a.id]: t }))} multiline />
-              <PrimaryButton testID="product-decide" label={a.state === 'held' ? 'Son kararı kaydet' : 'Kararı kaydet'} glow={false} height={40} size={12.5} disabled={busy || !pick[a.id] || (why[a.id] ?? '').trim().length < 10}
+              <PrimaryButton testID="product-decide" label={a.state === 'held' ? 'Son kararı kaydet' : 'Kararı kaydet'} glow={false} height={56} size={16} disabled={busy || !pick[a.id] || (why[a.id] ?? '').trim().length < 10}
                 why={missingWhy([[!pick[a.id], 'karar'], [(why[a.id] ?? '').trim().length < 10, `gerekçe (en az 10 karakter, şu an ${(why[a.id] ?? '').trim().length})`]])}
                 onPress={() => run(async () => { await call('POST', `${base}/product-assessments/${a.id}/decision`, { decision: pick[a.id], rationale: why[a.id] }); setPick(s => ({ ...s, [a.id]: '' })); setWhy(s => ({ ...s, [a.id]: '' })); })} />
             </View>
@@ -76,9 +77,9 @@ export function ProductCard({ product, base, reload, closed, can }: { product: P
           ))}
           {can.act && can.manage && a.decision && (a.state === 'decided' || closed) ? (fix === a.id ? (
             <View style={{ gap: 6 }}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {DECISIONS.map(([code, label]) => <FilterChip key={code} testID={`product-fix-pick-${code}`} label={label} px={12} active={fixPick === code} onPress={() => setFixPick(code)} />)}
-              </View>
+              <DecisionGroup label="Yeni karar">
+                {DECISIONS.map(([code, label]) => <DecisionOption key={code} testID={`product-fix-pick-${code}`} label={label} selected={fixPick === code} onPress={() => setFixPick(code)} />)}
+              </DecisionGroup>
               <Field label="Yeni kararın gerekçesi" testID="product-fix-new" value={fixNew} onChangeText={setFixNew} multiline />
               <Field label="Önceki karar neden yanlıştı? (düzeltme nedeni)" testID="product-fix-why" value={fixWhy} onChangeText={setFixWhy} multiline />
               {closed ? <Text style={type(11.5, 600, { color: C.warn })}>Kapalı vaka: düzeltme vakayı yeniden açar; önceki kapanış geçmişte kalır.</Text> : null}

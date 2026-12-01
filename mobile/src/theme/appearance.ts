@@ -23,7 +23,7 @@ if (web) {
   s.textContent = `:root{${vars(LIGHT)};color-scheme:light}`
     + `@media (prefers-color-scheme:dark){:root:not([data-theme=light]){${vars(DARK)};color-scheme:dark}}`
     + `:root[data-theme=dark]{${vars(DARK)};color-scheme:dark}`
-    + 'html,body,#root{background:var(--m-bg)}input,textarea{caret-color:var(--m-t1)}input:focus-visible,textarea:focus-visible{outline:2px solid var(--m-info);outline-offset:0}@media (prefers-reduced-transparency:reduce){:root{--m-glass:var(--m-card)}}';
+    + 'html,body,#root{background:var(--m-bg)}input,textarea{caret-color:var(--m-t1)}input:focus-visible,textarea:focus-visible{outline:2px solid var(--m-info);outline-offset:0}@media (prefers-reduced-transparency:reduce){:root{--m-glass:var(--m-card)}}@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--m-glass:var(--m-card)}}@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}}';
   document.head.appendChild(s); apply();
 }
 
