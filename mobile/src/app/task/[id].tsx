@@ -11,6 +11,7 @@ import { quantityLabel, quantityTitle } from '../../features/quantity-label';
 import { useApi } from '../../api/useApi';
 import { CameraIcon, WarnIcon } from '../../components/Icons';
 import { Screen } from '../../components/Screen';
+import { EvidenceStatus, RangeScale, StatusTag, ValueField } from '../../components/premium';
 import { ErrorBox, ExampleBadge, Field, Loading, StaleNote } from '../../components/states';
 import { Card, Chevron, Eyebrow, GhostButton, PrimaryButton, Rise, SevPill, Tap, shortWhy } from '../../components/ui';
 import { AssignCard } from '../../features/AssignCard';
@@ -455,9 +456,12 @@ function RequirementCard({ r, t, instruments, role, onAdd, base }: {
         <Text style={[type(11.5, 400, { color: C.t3 }), { marginTop: 3 }]}>
           {limit ? `Kabul aralığı: ${limit.min ?? '—'} … ${limit.max ?? '—'} ${limit.unit}${LIMIT_BASIS[limit.basis] ?? ''}` : 'Bu ekipman için limit tanımlı değil; sunucu kaydı reddeder.'}
         </Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'flex-end' }}>
-          <View style={{ flex: 1 }}><Field testID="measure-value" value={value} onChangeText={setValue} keyboardType="decimal-pad" placeholder="ör. 3,5" /></View>
-          <GhostButton testID="measure-save" label="Kaydet" height={48} disabled={!valid}
+        <View style={{ marginTop: 10, gap: 4 }}>
+          <ValueField testID="measure-value" label={`Ölçülen ${quantityLabel(r.quantity)}`} unit={r.unit} value={value} onChangeText={setValue} start={limit && limit.max !== null ? limit.max : 0} />
+          {limit && limit.min !== null && limit.max !== null ? <RangeScale lo={limit.min} hi={limit.max} value={valid ? num : null} unit={limit.unit} /> : null}
+          {valid && limit ? (outside ? <StatusTag tone="crit" label="Limit dışı · uygunsuzluk açılır" /> : <StatusTag tone="ok" label="Limit içinde" />) : null}
+          <GhostButton testID="measure-save" label="Ölçümü kaydet" height={56} disabled={!valid} style={{ marginTop: 6 }}
+            why={valid ? undefined : 'Kaydetmek için değeri gir.'}
             onPress={() => { onAdd(`ölçüm ${num} ${r.unit}`, `${path}/measurements`, { quantity: r.quantity, value: num, unit: r.unit, measuredAt: new Date().toISOString(), instrumentId: instrument }); setValue(''); }} />
         </View>
         {instruments.length > 0 && (
@@ -508,10 +512,11 @@ function RequirementCard({ r, t, instruments, role, onAdd, base }: {
       <Card>
         <Eyebrow>{r.kind === 'photo' ? 'FOTOĞRAF' : 'BELGE'} · EN AZ {r.min}</Eyebrow>
         {stored(r.kind) > 0 ? <Recorded text={`Kaydedildi: ${stored(r.kind)} ${r.kind === 'photo' ? 'fotoğraf' : 'belge'}`} /> : null}
-        <Tap testID="photo-add" onPress={pick} style={{ height: 96, marginTop: 10, borderRadius: 22, borderWidth: 1, borderStyle: 'dashed', borderColor: C.bds, backgroundColor: C.chip, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-          <CameraIcon />
-          <Text style={type(12.5, 600, { color: C.t2 })}>{Platform.OS === 'web' ? 'Fotoğraf seç' : 'Fotoğraf çek'}</Text>
-        </Tap>
+        <View style={{ marginTop: 10 }}>
+          <EvidenceStatus testID="photo-add" title={r.kind === 'photo' ? 'Fotoğraf' : 'Belge'} state={stored(r.kind) >= r.min ? 'stored' : 'missing'}
+            detail={stored(r.kind) > 0 ? `${stored(r.kind)} kayıtlı · en az ${r.min}` : `En az ${r.min} ${r.kind === 'photo' ? 'fotoğraf' : 'belge'} gerekir`}
+            actionLabel={Platform.OS === 'web' ? 'Fotoğraf seç' : 'Fotoğraf çek'} onPress={pick} />
+        </View>
         <Text style={[type(11, 400, { color: C.t3, lh: 1.4 }), { marginTop: 8 }]}>Dosyanın özeti (SHA-256) cihazda hesaplanır; sunucu aynı özeti doğrulamadan kanıt saymaz.</Text>
         {insecureWeb ? <Text testID="insecure-web" style={[type(11.5, 600, { color: C.warn, lh: 1.45 }), { marginTop: 8 }]}>{INSECURE_WEB}</Text> : null}
         {error ? <ErrorBox message={error} /> : null}

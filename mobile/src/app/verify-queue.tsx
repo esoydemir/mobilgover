@@ -5,6 +5,7 @@ import { useApi } from '../api/useApi';
 import { Screen } from '../components/Screen';
 import { Empty, ErrorBox, Loading } from '../components/states';
 import { Chevron, Pill, Tap } from '../components/ui';
+import { StatusTag } from '../components/premium';
 import { C, tint, type } from '../theme';
 
 type Item = { kind: 'action' | 'closure'; ncrId: string; title: string; riskLevel: string; actionId?: string; description?: string; legacy?: boolean;
@@ -26,7 +27,7 @@ export default function VerifyQueueRoute() {
           style={{ borderWidth: 1, borderColor: i.canVerify ? tint.lime(0.3) : C.bd, borderRadius: 20, backgroundColor: C.card, padding: 14, gap: 6 }}>
           <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center', flexWrap: 'wrap' }}>
             <Pill label={i.kind === 'action' ? (i.legacy ? 'ESKİ AKSİYON' : 'AKSİYON BEYANI') : 'KAPANIŞ'} fg={C.info} bg={tint.info(0.12)} />
-            <Pill label={`RİSK ${RISK[i.riskLevel] ?? i.riskLevel}`} fg={i.riskLevel === 'high' || i.riskLevel === 'critical' ? C.crit : C.t2} bg={C.chip} />
+            <StatusTag tone={i.riskLevel === 'high' || i.riskLevel === 'critical' ? 'crit' : 'idle'} label={`Risk ${RISK[i.riskLevel] ?? i.riskLevel}`} />
           </View>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <Text style={[type(13.5, 600), { flex: 1 }]}>{i.description ?? i.title}</Text>

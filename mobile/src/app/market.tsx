@@ -6,6 +6,7 @@ import { useApi } from '../api/useApi';
 import { Screen } from '../components/Screen';
 import { Empty, ErrorBox, ExampleBadge, Loading } from '../components/states';
 import { Card, Chevron, Eyebrow, FilterChip, GhostButton, Pill, PrimaryButton, Tap, Tile } from '../components/ui';
+import { StatusTag } from '../components/premium';
 import { fmtDateTime } from '../features/dates';
 import { PostCard, type Post } from '../features/network';
 import { C, tint, type } from '../theme';
@@ -85,7 +86,7 @@ function Experts() {
             </View>
           </View>
           <View style={{ flexDirection: 'row', gap: 7, flexWrap: 'wrap' }}>
-            <Pill label={p.verified_credentials > 0 ? `${p.verified_credentials} DOĞRULANMIŞ YETERLİLİK` : 'YETERLİLİK DOĞRULAMASI YOK'} fg={p.verified_credentials > 0 ? C.lime : C.warn} bg={p.verified_credentials > 0 ? tint.lime(0.14) : tint.warn(0.14)} />
+            <StatusTag tone={p.verified_credentials > 0 ? 'ok' : 'warn'} label={p.verified_credentials > 0 ? `${p.verified_credentials} doğrulanmış yeterlilik` : 'Yeterlilik doğrulaması yok'} />
             <Pill label={`${p.city}${p.district ? ` · ${p.district}` : ''}`.toLocaleUpperCase('tr')} fg={C.t2} bg={C.chip} />
           </View>
           <GhostButton testID={`market-profile-${p.id}`} label="Profili aç" height={40} size={12.5} onPress={() => router.push(`/pro?view=${p.id}` as Href)} />

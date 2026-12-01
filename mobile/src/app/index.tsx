@@ -10,6 +10,7 @@ import { WarnIcon } from '../components/Icons';
 import { Screen } from '../components/Screen';
 import { Empty, ErrorBox, Field, Loading, StaleNote } from '../components/states';
 import { Bar, Card, Eyebrow, GhostButton, PrimaryButton, SevPill, Tap, TimelineRow } from '../components/ui';
+import { StatusTag } from '../components/premium';
 import { AssistantDock } from '../features/AssistantPanel';
 import { addDays, fmtDate, fmtTime, shortDay, startOfDay } from '../features/dates';
 import { KIND_LABEL, useRiskItems } from '../features/risk';
@@ -223,12 +224,12 @@ function HomeScreen() {
 function Priority({ testID, tone, eyebrow: label, title, lines, who, children }: { testID: string; tone: 'crit' | 'warn' | 'lime'; eyebrow: string; title: string; lines: string[]; who?: string; children: React.ReactNode }) {
   const fg = tone === 'crit' ? C.crit : tone === 'warn' ? C.warn : C.lime;
   return (
-    <View testID={testID} style={{ borderRadius: 28, backgroundColor: C.card, padding: 18, ...lift }}>
+    <View testID={testID} style={{ borderRadius: 28, backgroundColor: C.card, padding: 20, ...lift }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
         {tone === 'crit' ? <WarnIcon color={fg} /> : null}
         <Text style={[type(11, 800, { ls: 0.08, color: fg }), { flexShrink: 1 }]}>{label}</Text>
       </View>
-      <Text style={[type(21, 600, { ls: -0.03, lh: 1.2 }), { marginTop: 8 }]}>{title}</Text>
+      <Text accessibilityRole="header" style={[type(22, 600, { ls: -0.02, lh: 1.2 }), { marginTop: 8 }]}>{title}</Text>
       {lines.filter(Boolean).map(l => <Text key={l} style={[type(13.5, 400, { color: C.t2, lh: 1.4 }), { marginTop: 4 }]}>{l}</Text>)}
       {who ? <Text testID="home-priority-who" style={[type(13.5, 700, { color: /atanmadı/.test(who) ? C.warn : C.t1 }), { marginTop: 4 }]}>{who}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>{children}</View>
@@ -271,7 +272,10 @@ export function TaskLine({ t, showAssignee = false, note }: { t: Task; showAssig
         {note ? <Text testID={`task-note-${t.id}`} style={[type(11.5, 500, { color: C.warn, lh: 1.4 }), { marginTop: 4 }]}>{note}</Text> : null}
         {(t.open_services ?? 0) > 0 ? <Text style={[type(11, 600, { color: C.info }), { marginTop: 3 }]}>{`${t.open_services} servis talebi sürüyor`}</Text> : null}
       </View>
-      <SevPill sev={t.severity === 'critical' ? 'crit' : t.severity === 'major' ? 'imp' : 'low'} />
+      <View style={{ gap: 4, alignItems: 'flex-end' }}>
+        {!done && t.status !== 'missed' && new Date(t.due_at) < new Date() ? <StatusTag tone="crit" label="Gecikti" /> : null}
+        <StatusTag tone={t.severity === 'critical' ? 'crit' : t.severity === 'major' ? 'warn' : 'info'} label={t.severity === 'critical' ? 'Kritik' : t.severity === 'major' ? 'Önemli' : 'İyileştirme'} />
+      </View>
     </Tap>
   );
 }

@@ -7,6 +7,7 @@ import { useApi } from '../api/useApi';
 import { Screen } from '../components/Screen';
 import { ErrorBox, ExampleBadge, Field, Loading, SectionLabel } from '../components/states';
 import { Card, Eyebrow, FilterChip, GhostButton, Pill, PrimaryButton, missingWhy, shortWhy } from '../components/ui';
+import { StatusTag } from '../components/premium';
 import { addDays, fmtDate, fmtDateTime } from '../features/dates';
 import { Invitations } from '../features/Invitations';
 import { AppointmentCard, ComplaintCard, MessageThread } from '../features/ServiceExtras';
@@ -238,7 +239,7 @@ function MyProfessionalArea() {
               {c.is_example ? <ExampleBadge label="ÖRNEK" /> : null}
             </View>
             <Text style={type(11.5, 400, { color: C.t3 })}>Gerekli: {c.required_credentials.map(credentialLabel).join(', ') || '—'} + doğrulanmış kimlik</Text>
-            {st ? <Pill label={st === 'approved' ? 'ONAYLI' : st === 'pending' ? 'İNCELEMEDE' : st === 'expired' ? 'SÜRESİ DOLDU' : st === 'rejected' ? 'REDDEDİLDİ' : st === 'suspended' ? 'ASKIDA' : st.toLocaleUpperCase('tr')} fg={st === 'approved' ? C.lime : st === 'pending' ? C.warn : C.crit} bg={tint.white(0.06)} style={{ alignSelf: 'flex-start' }} />
+            {st ? <StatusTag tone={st === 'approved' ? 'ok' : st === 'pending' ? 'warn' : 'crit'} label={st === 'approved' ? 'ONAYLI' : st === 'pending' ? 'İNCELEMEDE' : st === 'expired' ? 'SÜRESİ DOLDU' : st === 'rejected' ? 'REDDEDİLDİ' : st === 'suspended' ? 'ASKIDA' : st.toLocaleUpperCase('tr')} />
               : <GhostButton testID={`auth-${c.code}`} label="Bu kategori için başvur" height={38} size={12.5} onPress={() => act(() => call('POST', '/pro/authorizations', { categoryCode: c.code }), 'Başvuru gönderildi')} />}
           </Card>
         );
