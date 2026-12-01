@@ -57,8 +57,11 @@ const vakaKaydi = kip === 'yalniz-belge' ? {} : await (async () => {
   for (const t of (Array.isArray(listed) ? listed : listed.tasks ?? listed.items ?? [])) {
     if (t.status !== 'open') continue;
     const d = await api('GET', `/companies/${co}/tasks/${t.id}`, { token: owner });
-    req = d.requirements?.find(r => r.kind === 'measurement' && r.quantity === 'temperature');
-    if (req) { task = t.id; break; }
+    // Yalnız bu betiğin sağlayabildiği kanıtları (ölçüm, fotoğraf, not) isteyen görev seçilir; belge ya da onay
+    // isteyen sıcaklık görevi kapatılamaz ve listede hangisinin önce geldiği güne göre değişir.
+    const gerekler = d.requirements ?? [];
+    const olcum = gerekler.find(r => r.kind === 'measurement' && r.quantity === 'temperature');
+    if (olcum && gerekler.every(r => r === olcum || r.kind === 'note' || (r.kind === 'photo' && r.min <= 1))) { req = olcum; task = t.id; break; }
   }
   if (!task) throw new Error('açık sıcaklık görevi bulunamadı');
   await api('POST', `/companies/${co}/tasks/${task}/measurements`, { token: owner, json: { quantity: 'temperature', value: 9, unit: req.unit ?? '°C', measuredAt: new Date().toISOString() } });
