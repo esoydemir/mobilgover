@@ -71,7 +71,7 @@ export default function NcrRoute() {
       <NowCard n={n} />
 
       {n.emergency_instruction && n.status !== 'closed' ? (
-        <View style={{ borderWidth: 1, borderColor: tint.crit(0.3), backgroundColor: tint.crit(0.06), borderRadius: 18, padding: 14, gap: 6 }}>
+        <View style={{ borderWidth: 1, borderColor: tint.crit(0.3), backgroundColor: tint.crit(0.06), borderRadius: 28, padding: 14, gap: 6 }}>
           <Text style={type(10, 700, { ls: 0.1, color: C.crit })}>ONAYLI ACİL TALİMAT</Text>
           <Text style={type(13, 500, { lh: 1.5 })}>{n.emergency_instruction}</Text>
           <Text style={type(11, 400, { color: C.t3 })}>Ürünün kullanımı, imhası veya faaliyetin sürmesi kararını yetkili kişi verir; sistem bu kararı vermez.</Text>

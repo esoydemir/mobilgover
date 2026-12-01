@@ -23,7 +23,7 @@ if (web) {
   s.textContent = `:root{${vars(LIGHT)};color-scheme:light}`
     + `@media (prefers-color-scheme:dark){:root:not([data-theme=light]){${vars(DARK)};color-scheme:dark}}`
     + `:root[data-theme=dark]{${vars(DARK)};color-scheme:dark}`
-    + 'html,body,#root{background:var(--m-bg)}input,textarea{caret-color:var(--m-lime)}input:focus-visible,textarea:focus-visible{outline:2px solid var(--m-lime);outline-offset:0}';
+    + 'html,body,#root{background:var(--m-bg)}input,textarea{caret-color:var(--m-t1)}input:focus-visible,textarea:focus-visible{outline:2px solid var(--m-info);outline-offset:0}@media (prefers-reduced-transparency:reduce){:root{--m-glass:var(--m-card)}}';
   document.head.appendChild(s); apply();
 }
 

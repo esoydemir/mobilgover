@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
+import { Image } from 'react-native';
 import { useSession } from '../api/session';
 import { Icon } from './icons';
 import { Badge, Btn, Failed, Loading, Seg, Zero, useWork, useWsState, waitLabel, type Area, type WorkItem } from './kit';
@@ -48,6 +49,15 @@ export function Overview() {
         {!work && !error ? <Loading what="Bekleyen işler" /> : null}
         {work ? (
           <>
+            {/* Şehir maketi yalnız görseldir: uygulamada konum verisi olmadığı için üzerinde işaret ya da canlı bilgi gösterilmez. */}
+            <section className="gh-hero" data-testid="home-hero">
+              <div className="gh-hero-img" aria-hidden="true"><Image source={require('../../assets/design/sehir.webp')} resizeMode="cover" style={{ width: '100%', height: '100%' }} /></div>
+              <div className="gh-hello">
+                <small>{new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })}</small>
+                <h2>{me?.displayName ? `Merhaba ${me.displayName.split(' ')[0]},` : 'Merhaba,'}<br />{total ? `${total} iş karar bekliyor` : 'karar bekleyen iş yok'}</h2>
+                {top[0] ? <button type="button" onClick={() => goto(top[0]!.row.href)} data-testid="home-hero-open">İlk kaydı aç</button> : null}
+              </div>
+            </section>
             {top.length ? (
               <section className="gh-prio" aria-labelledby="prio-h" data-testid="home-priority">
                 <h2 id="prio-h">İlk bunu aç</h2>

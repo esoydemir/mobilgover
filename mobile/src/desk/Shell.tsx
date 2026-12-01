@@ -1,12 +1,15 @@
 import { router, usePathname } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
+import { Fragment, useEffect, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { useSession } from '../api/session';
+import { AssistantDock } from '../features/AssistantPanel';
 import { Icon, type IconName } from './icons';
 import { DeskProvider, Locked, WorkProvider, useDesk, useWork } from './kit';
 import { DESK_CSS } from './style';
 
 export const ROLE_TR: Record<string, string> = { rule_author: 'Kural yazarı', rule_reviewer: 'Kural inceleyici', platform_admin: 'Platform yöneticisi', marketplace_reviewer: 'Pazar yeri inceleyicisi', network_moderator: 'Ağ moderatörü' };
+/** Klasör noktasının rengi: her çalışma alanı kendi rengiyle tanınır (renk tek başına bilgi taşımaz; ad her zaman yazar). */
+const DOT: Record<string, string> = { genel: '#0A6CFF', mevzuat: '#7247D6', pazar: '#E09A13', moderasyon: '#E2542C', kurallar: '#1F9E6C', kullanicilar: '#3257D8', denetim: '#566072' };
 type Nav = { key: string; path: string; label: string; icon: IconName; roles: string[] | null; area?: 'legislation' | 'market' | 'moderation'; need: string };
 export const NAV: Nav[] = [
   { key: 'genel', path: '/admin', label: 'Genel Bakış', icon: 'home', roles: null, need: 'herhangi bir platform rolü' },
@@ -45,10 +48,14 @@ function Frame({ active, children }: { active: boolean; children: ReactNode }) {
           <div className="gh-navlabel">Çalışma alanları</div>
           {NAV.filter(n => allowed(roles, n)).map(n => {
             const on = path === n.path || (n.path !== '/admin' && path.startsWith(`${n.path}/`)); const c = count(n);
+            // Alt klasörler: yalnız açık çalışma alanında, yalnız kaydı olan gerçek sayaçlar.
+            const subs = on && n.area ? (work?.areas.find(x => x.area === n.area && x.state === 'ok')?.counters.filter(k => k.count > 0) ?? []) : [];
             return (
-              <a key={n.key} href={n.path} aria-current={on ? 'page' : undefined} data-testid={`nav-${n.key}`} onClick={e => go(e, n.path)} title={n.label} aria-label={c ? `${n.label}, ${c} bekleyen` : n.label}>
-                <Icon name={n.icon} /><span className="l">{n.label}</span>{c ? <span className="gh-cnt" aria-hidden="true">{c}</span> : null}
+              <Fragment key={n.key}><a href={n.path} aria-current={on ? 'page' : undefined} data-testid={`nav-${n.key}`} onClick={e => go(e, n.path)} title={n.label} aria-label={c ? `${n.label}, ${c} bekleyen` : n.label}>
+                <span className="gh-folder" style={{ '--dot': DOT[n.key] } as React.CSSProperties} aria-hidden="true" /><span className="l">{n.label}</span>{c ? <span className="gh-cnt" aria-hidden="true">{c}</span> : null}
               </a>
+              {subs.map(k => <a key={k.key} className="gh-sub" href={k.href} data-testid={`nav-sub-${k.key}`} onClick={e => go(e, k.href)} aria-label={`${k.label}: ${k.count}`}><span className="l">{k.label}</span><span className="gh-cnt" aria-hidden="true">{k.count}</span></a>)}
+              </Fragment>
             );
           })}
         </div>
@@ -61,6 +68,7 @@ function Frame({ active, children }: { active: boolean; children: ReactNode }) {
         </div>
       </nav> : null}
       <main className={active ? 'gh-col' : undefined} style={active ? undefined : { display: 'contents' }} id={active ? 'gh-main' : undefined}>{children}</main>
+      {active ? <AssistantDock floating /> : null}
     </div>
   );
 }

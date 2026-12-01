@@ -1,10 +1,11 @@
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold, Inter_900Black } from '@expo-google-fonts/inter';
+import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold } from '@expo-google-fonts/geist';
 import { JetBrainsMono_400Regular, JetBrainsMono_500Medium, JetBrainsMono_600SemiBold } from '@expo-google-fonts/jetbrains-mono';
 import { useFonts } from 'expo-font';
 import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueueProvider } from '../api/queue';
 import { PrimaryButton } from '../components/ui';
 import { SessionProvider, useSession } from '../api/session';
@@ -23,7 +24,7 @@ const NO_TABS = ['/login', '/setup'];
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold, Inter_900Black,
+    Geist_400Regular, Geist_500Medium, Geist_600SemiBold,
     JetBrainsMono_400Regular, JetBrainsMono_500Medium, JetBrainsMono_600SemiBold,
   });
   const win = useWindowDimensions();
@@ -54,14 +55,17 @@ export default function RootLayout() {
   );
 
   return (
-    <UiProvider>
-      <SessionProvider>
-        <QueueProvider>
-          <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-          {framed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.page }}>{app}</View> : wide ? <View style={{ flex: 1, backgroundColor: C.page }}>{app}</View> : app}
-        </QueueProvider>
-      </SessionProvider>
-    </UiProvider>
+    // expo-router web'de güvenli alanı hep sıfır verir; çentik ve ana ekran çizgisi env()'den burada ölçülür.
+    <SafeAreaProvider>
+      <UiProvider>
+        <SessionProvider>
+          <QueueProvider>
+            <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+            {framed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.page }}>{app}</View> : wide ? <View style={{ flex: 1, backgroundColor: C.page }}>{app}</View> : app}
+          </QueueProvider>
+        </SessionProvider>
+      </UiProvider>
+    </SafeAreaProvider>
   );
 }
 

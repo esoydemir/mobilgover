@@ -4,8 +4,8 @@ import { errorText } from '../api/client';
 import { useSession } from '../api/session';
 import { useApi } from '../api/useApi';
 import { ErrorBox, Field, Loading, SectionLabel } from '../components/states';
-import { Card, FilterChip, GhostButton, PrimaryButton } from '../components/ui';
-import { C, tint, type } from '../theme';
+import { Card, FilterChip, GhostButton, PrimaryButton, Tap } from '../components/ui';
+import { C, soft, tint, type } from '../theme';
 import { fmtDateTime } from './dates';
 
 type Overview = { companies: { real: number; demo: number }; users: number; ruleVersions: Record<string, number>; marketplaceQueue: { verifications: number; authorizations: number };
@@ -23,17 +23,22 @@ export function PlatformOverview() {
   const o = q.data;
   if (q.error) return <ErrorBox message={q.error} onRetry={q.reload} />;
   if (!o) return <Loading />;
-  const line = (l: string, v: string | number) => <Text key={l} style={type(12.5, 400, { lh: 1.6 })}><Text style={type(12.5, 600)}>{v}</Text> {l}</Text>;
+  const line = (l: string, v: string | number) => (
+    <View key={l} style={{ flexGrow: 1, flexBasis: '30%', minWidth: 92, borderRadius: 20, backgroundColor: C.chip, padding: 12, gap: 2 }}>
+      <Text style={type(22, 600, { ls: -0.03 })}>{v}</Text>
+      <Text style={type(11.5, 500, { color: C.t2, lh: 1.3 })}>{l}</Text>
+    </View>
+  );
   return (
     <>
       <SectionLabel>GENEL DURUM</SectionLabel>
       <Card style={{ gap: 3 }}>
-        <View testID="admin-overview">
+        <View testID="admin-overview" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {line('gerçek işletme', o.companies.real)}{line('demo işletmesi', o.companies.demo)}{line('kullanıcı', o.users)}
           {line('pazar yeri belgesi onay bekliyor', o.marketplaceQueue.verifications)}{line('kategori başvurusu bekliyor', o.marketplaceQueue.authorizations)}{line('açık ağ şikâyeti', o.openNetworkReports)}
-          <Text style={type(12, 400, { color: C.t2, lh: 1.5 })}>Kural sürümleri: {Object.entries(o.ruleVersions).map(([k, n]) => `${RULE_TR[k] ?? k} ${n}`).join(' · ') || 'yok'}</Text>
-          <Text style={type(12, 400, { color: C.t2, lh: 1.5 })}>Roller: {o.roleHolders.map(h => `${h.label} ${h.count}`).join(' · ')}</Text>
-          <Text style={type(11, 400, { color: C.t3, lh: 1.45 })}>{o.exampleRulesNote}</Text>
+          <Text style={[type(12, 400, { color: C.t2, lh: 1.5 }), { width: '100%', marginTop: 4 }]}>Kural sürümleri: {Object.entries(o.ruleVersions).map(([k, n]) => `${RULE_TR[k] ?? k} ${n}`).join(' · ') || 'yok'}</Text>
+          <Text style={[type(12, 400, { color: C.t2, lh: 1.5 }), { width: '100%' }]}>Roller: {o.roleHolders.map(h => `${h.label} ${h.count}`).join(' · ')}</Text>
+          <Text style={[type(11, 400, { color: C.t3, lh: 1.45 }), { width: '100%' }]}>{o.exampleRulesNote}</Text>
         </View>
       </Card>
     </>
@@ -57,7 +62,7 @@ export function AuditTrail() {
       {!q.data && !q.error ? <Loading /> : null}
       {q.data?.items.length === 0 ? <Text style={type(12, 400, { color: C.t2 })}>Kayıt yok.</Text> : null}
       {(q.data?.items ?? []).map(e => (
-        <View key={e.id} testID={`audit-${e.id}`} style={{ borderWidth: 1, borderColor: C.bd, borderRadius: 14, padding: 11, gap: 2 }}>
+        <View key={e.id} testID={`audit-${e.id}`} style={[{ backgroundColor: C.card, borderRadius: 22, padding: 15, gap: 3 }, soft]}>
           <Text style={type(12.5, 600)}>{EVENT_TR[e.eventType] ?? e.eventType}{e.payload?.code ? ` · ${e.payload.code}${e.payload.version ? ` v${e.payload.version}` : ''}` : ''}</Text>
           <Text style={type(11.5, 400, { color: C.t2, lh: 1.45 })}>{e.actorName} · {fmtDateTime(e.occurredAt)}{e.companyName ? ` · ${e.companyName}` : ' · platform'}</Text>
           <Text style={type(11.5, 400, { color: e.reason ? C.t1 : C.t3, lh: 1.45 })}>{e.reason ? `Gerekçe: ${e.reason}` : 'Gerekçe kaydedilmemiş'}</Text>
@@ -72,6 +77,9 @@ export function PlatformRoles() {
   const { call } = useSession();
   const [find, setFind] = useState(''); const [reason, setReason] = useState(''); const [error, setError] = useState<string | null>(null); const [done, setDone] = useState<string | null>(null);
   const users = useApi<PUser[]>(`/admin/platform-users${find.trim() ? `?q=${encodeURIComponent(find.trim())}` : ''}`);
+  const [open, setOpen] = useState<string | null>(null);
+  const listed = (users.data ?? []).filter(u => find.trim() || u.roles.length > 0);
+  const hidden = (users.data?.length ?? 0) - listed.length;
   const change = async (u: PUser, role: string, grant: boolean) => {
     setError(null); setDone(null);
     try { await call('POST', '/admin/platform-roles', { userId: u.id, role, grant, reason }); setDone(`${u.displayName}: ${PLATFORM_ROLE_TR[role]} ${grant ? 'verildi' : 'kaldırıldı'}.`); setReason(''); await users.reload(); }
@@ -85,17 +93,27 @@ export function PlatformRoles() {
       {error ? <ErrorBox message={error} /> : null}
       {done ? <Text testID="prole-done" style={type(12, 600, { color: C.lime })}>{done}</Text> : null}
       {users.error ? <ErrorBox message={users.error} onRetry={users.reload} /> : null}
-      {(users.data ?? []).map(u => (
-        <Card key={u.id} style={{ gap: 6 }}>
-          <Text style={type(13, 600)}>{u.displayName}{u.email ? ` · ${u.email}` : ''}</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {Object.keys(PLATFORM_ROLE_TR).map(r => {
-              const on = u.roles.includes(r);
-              return <FilterChip key={r} testID={`prole-${u.id}-${r}`} label={`${on ? '✓ ' : ''}${PLATFORM_ROLE_TR[r]}`} px={11} active={on} onPress={() => { if (reason.trim().length >= 10) change(u, r, !on); else setError('Önce en az 10 karakterlik gerekçeyi yaz.'); }} />;
-            })}
-          </View>
+      {listed.map(u => (
+        <Card key={u.id} style={{ gap: 10 }}>
+          <Tap testID={`prole-user-${u.id}`} accessibilityState={{ expanded: open === u.id }} onPress={() => setOpen(open === u.id ? null : u.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text style={type(14, 600)}>{u.displayName}</Text>
+              {u.email ? <Text style={type(12, 400, { color: C.t3 })}>{u.email}</Text> : null}
+              <Text style={type(12, 600, { color: u.roles.length ? C.info : C.t3 })}>{u.roles.map(r => PLATFORM_ROLE_TR[r] ?? r).join(' · ') || 'Rolü yok'}</Text>
+            </View>
+            <Text style={type(18, 500, { color: C.t2 })}>{open === u.id ? '▴' : '▾'}</Text>
+          </Tap>
+          {open === u.id ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {Object.keys(PLATFORM_ROLE_TR).map(r => {
+                const on = u.roles.includes(r);
+                return <FilterChip key={r} testID={`prole-${u.id}-${r}`} label={`${on ? '✓ ' : ''}${PLATFORM_ROLE_TR[r]}`} px={13} active={on} onPress={() => { if (reason.trim().length >= 10) change(u, r, !on); else setError('Önce en az 10 karakterlik gerekçeyi yaz.'); }} />;
+              })}
+            </View>
+          ) : null}
         </Card>
       ))}
+      {hidden > 0 ? <Text style={type(12, 500, { color: C.t3, lh: 1.45 })}>Rolü olmayan {hidden} kullanıcı daha var; adını ya da e-postasını arayarak bul.</Text> : null}
       <Text style={type(11, 400, { color: C.t3, lh: 1.45 })}>Kendi rollerini değiştiremezsin; son platform yöneticisi kaldırılamaz. Her değişiklik denetim kaydına gerekçesiyle yazılır.</Text>
     </>
   );

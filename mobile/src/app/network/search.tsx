@@ -36,7 +36,7 @@ export default function NetworkSearchRoute() {
     <Screen title="Uzman ara" titleEn="Find experts" gap={10}>
       <Field label="Sorunu ya da aradığın kişiyi yaz" testID="net-q" value={text} onChangeText={setText} placeholder="ör. dolabım soğutmuyor · ya da ad, unvan, uzmanlık" />
       {res.data?.suggestedCategories.length && !category ? (
-        <View testID="net-q-suggest" style={{ borderWidth: 1, borderColor: tint.info(0.35), borderRadius: 16, padding: 12, gap: 6 }}>
+        <View testID="net-q-suggest" style={{ borderWidth: 1, borderColor: tint.info(0.35), borderRadius: 24, padding: 12, gap: 6 }}>
           <Text style={type(11, 700, { ls: 0.08, color: C.info })}>BUNU MU ARIYORSUN?</Text>
           {res.data.suggestedCategories.map(sg => (
             <Tap key={sg.code} testID={`net-q-suggest-${sg.code}`} onPress={() => setCategory(sg.code)}>
@@ -68,7 +68,7 @@ export default function NetworkSearchRoute() {
       ) : null}
       {(res.data?.results ?? []).map(r => (
         <Tap key={r.userId} testID={`net-result-${r.userId}`} onPress={() => router.push(`/network/p/${r.userId}`)}
-          style={{ borderWidth: 1, borderColor: C.bd, borderRadius: 20, backgroundColor: C.card, padding: 13, gap: 7 }}>
+          style={{ boxShadow: '0 10px 34px rgba(60,80,120,0.09)', borderRadius: 20, backgroundColor: C.card, padding: 13, gap: 7 }}>
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
             <Avatar userId={r.userId} has={r.hasPhoto} name={r.displayName} />
             <View style={{ flex: 1 }}>

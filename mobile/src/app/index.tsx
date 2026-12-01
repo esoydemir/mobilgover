@@ -10,11 +10,12 @@ import { WarnIcon } from '../components/Icons';
 import { Screen } from '../components/Screen';
 import { Empty, ErrorBox, Field, Loading, StaleNote } from '../components/states';
 import { Bar, Card, Eyebrow, GhostButton, PrimaryButton, SevPill, Tap, TimelineRow } from '../components/ui';
+import { AssistantDock } from '../features/AssistantPanel';
 import { addDays, fmtDate, fmtTime, shortDay, startOfDay } from '../features/dates';
 import { KIND_LABEL, useRiskItems } from '../features/risk';
 import { bucketTasks, taskWindowPath } from '../features/work';
 import { goRoot } from '../state/app';
-import { C, lift, tint, type } from '../theme';
+import { C, lift, soft, tint, type } from '../theme';
 
 export type Gap = { kind: 'equipment' | 'question' | 'conflict'; siteId: string; siteName: string; ruleCode: string; obligation: string; message: string; missing: string[];
   action: { kind: 'add_equipment' | 'answer_question'; label: string; equipmentType?: string; factKey?: string; siteId: string } };
@@ -87,6 +88,11 @@ function HomeScreen() {
       {!tasks.data && tasks.loading ? <Loading /> : null}
       {!isStaff && risk.error ? <ErrorBox message={`Açık kayıtlar okunamadı: ${risk.error}`} onRetry={reload} /> : null}
 
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 10, paddingHorizontal: 4 }}>
+        <Text style={type(26, 600, { ls: -0.04, lh: 1.1 })}>Bugün</Text>
+        <Text style={type(14, 400, { color: C.t2 })}>{today.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })}</Text>
+      </View>
+
       {!ready ? (tasks.data ? <Loading label="Öncelikli iş belirleniyor…" /> : null) : !isStaff && topRisk ? (
         <Priority testID="home-top-risk" tone="crit" eyebrow={`ŞİMDİ · KRİTİK ${KIND_LABEL[topRisk.kind]}`} title={topRisk.title}
           lines={[`${siteOf(topRisk.siteId) ? `${siteOf(topRisk.siteId)} · ` : ''}${topRisk.sub}`]}
@@ -114,7 +120,7 @@ function HomeScreen() {
       ) : null}
 
       {(quoted.data ?? []).filter(r => r.status === 'open' && r.acceptable_quotes > 0 && r.site_id === siteId).slice(0, 2).map(r => (
-        <Tap key={r.id} testID="home-quote-waiting" onPress={() => router.push(`/service/${r.id}`)} style={{ borderWidth: 1, borderColor: tint.lime(0.5), borderRadius: 18, backgroundColor: C.card, padding: 16, gap: 3 }}>
+        <Tap key={r.id} testID="home-quote-waiting" onPress={() => router.push(`/service/${r.id}`)} style={{ borderWidth: 1, borderColor: tint.lime(0.5), borderRadius: 28, backgroundColor: C.card, padding: 16, gap: 3 }}>
           <Text style={type(11, 700, { ls: 0.08, color: C.lime })}>SIRA SENDE · {r.acceptable_quotes} TEKLİF KARAR BEKLİYOR</Text>
           <Text style={type(15, 600)}>{r.title}</Text>
           <Text style={type(13, 700, { color: C.lime })}>Teklifi incele ›</Text>
@@ -122,7 +128,7 @@ function HomeScreen() {
       ))}
 
       {isStaff && !critical && (ncrs.data?.length ?? 0) > 0 ? (
-        <Tap testID="home-my-ncrs" onPress={() => router.push('/ncrs')} style={{ borderWidth: 1, borderColor: tint.warn(0.45), borderRadius: 18, backgroundColor: C.card, padding: 16 }}>
+        <Tap testID="home-my-ncrs" onPress={() => router.push('/ncrs')} style={{ borderWidth: 1, borderColor: tint.warn(0.45), borderRadius: 28, backgroundColor: C.card, padding: 16 }}>
           <Text style={type(11, 700, { ls: 0.08, color: C.warn })}>SANA ATANAN UYGUNSUZLUK</Text>
           <Text style={[type(16, 600), { marginTop: 6 }]}>{ncrs.data!.length} açık kayıt ›</Text>
           <Text style={[type(13, 400, { color: C.t2 }), { marginTop: 3 }]}>{ncrs.data![0]!.title}</Text>
@@ -130,6 +136,13 @@ function HomeScreen() {
       ) : null}
 
       {!isStaff && gaps.data ? gaps.data.filter(g => g.ruleCode === 'EX-COLD-CHAIN' || g.kind === 'equipment').map(g => <GapCard key={`${g.kind}-${g.siteId}-${g.ruleCode}-${g.missing.join()}`} gap={g} onDone={reload} onOpenSite={selectSite} />) : null}
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, gap: 10 }}>
+        <Text numberOfLines={1} style={[type(15, 700), { flexShrink: 1 }]}>Bugünün görevleri</Text>
+        <Tap testID="home-today-all" onPress={() => goRoot('/tasks?filter=today')} hitSlop={8} style={{ flexShrink: 0, justifyContent: 'center' }}><Text numberOfLines={1} style={type(13, 700, { color: C.lime })}>Tümü ›</Text></Tap>
+      </View>
+      {tasks.data && derived.todays.length === 0 ? <Empty title="Bugün için görev yok" body={isStaff ? 'Sana atanmış görev yok. Yöneticin bir kontrolü sana atadığında burada görünür.' : 'Görevler, uygulanan yükümlülüklerden oluşturulur. Profil yanıtlarını ve ekipmanları kontrol et.'} /> : null}
+      {derived.todays.map(t => <TaskLine key={t.id} t={t} showAssignee={!isStaff} />)}
 
       {tasks.data ? (
         <Card style={{ gap: 12 }}>
@@ -147,7 +160,7 @@ function HomeScreen() {
           {!isStaff ? (
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {([['critical', 'Kritik görev'], ['todo', 'Açık görev'], ['service', 'Servis bekleyen']] as const).map(([k, label]) => (
-                <Tap key={k} testID={`home-count-${k}`} onPress={() => router.push(`/tasks?filter=${k}`)} style={{ flex: 1, minWidth: 0, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: k === 'critical' && derived.counts.critical ? tint.crit(0.4) : C.bd, backgroundColor: C.chip }}>
+                <Tap key={k} testID={`home-count-${k}`} onPress={() => router.push(`/tasks?filter=${k}`)} style={{ flex: 1, minWidth: 0, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 18, borderWidth: 1, borderColor: k === 'critical' && derived.counts.critical ? tint.crit(0.4) : C.bd, backgroundColor: C.chip }}>
                   <Text style={type(17, 700, { color: k === 'critical' && derived.counts.critical ? C.crit : C.t1 })}>{derived.counts[k]}</Text>
                   <Text style={type(11, 600, { color: C.t2, lh: 1.25 })}>{label}</Text>
                 </Tap>
@@ -157,15 +170,10 @@ function HomeScreen() {
         </Card>
       ) : null}
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, gap: 10 }}>
-        <Text numberOfLines={1} style={[type(15, 700), { flexShrink: 1 }]}>Bugünün görevleri</Text>
-        <Tap testID="home-today-all" onPress={() => goRoot('/tasks?filter=today')} hitSlop={8} style={{ flexShrink: 0, justifyContent: 'center' }}><Text numberOfLines={1} style={type(13, 700, { color: C.lime })}>Tümü ›</Text></Tap>
-      </View>
-      {tasks.data && derived.todays.length === 0 ? <Empty title="Bugün için görev yok" body={isStaff ? 'Sana atanmış görev yok. Yöneticin bir kontrolü sana atadığında burada görünür.' : 'Görevler, uygulanan yükümlülüklerden oluşturulur. Profil yanıtlarını ve ekipmanları kontrol et.'} /> : null}
-      {derived.todays.map(t => <TaskLine key={t.id} t={t} showAssignee={!isStaff} />)}
+      <AssistantDock />
 
       {!isStaff && needsInfo.length > 0 && (
-        <Tap testID="home-profile-missing" onPress={() => router.push(`/profile${firstMissing ? `?focus=${firstMissing}` : ''}` as never)} style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: tint.lime(0.5), borderRadius: 18, backgroundColor: tint.lime(0.06), paddingVertical: 14, paddingHorizontal: 16 }}>
+        <Tap testID="home-profile-missing" onPress={() => router.push(`/profile${firstMissing ? `?focus=${firstMissing}` : ''}` as never)} style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: tint.lime(0.5), borderRadius: 28, backgroundColor: tint.lime(0.06), paddingVertical: 14, paddingHorizontal: 16 }}>
           <Text testID="home-profile-missing-site" style={type(11, 700, { ls: 0.08, color: C.lime })}>PROFİL EKSİK{siteLabel ? ` · ${siteLabel.toLocaleUpperCase('tr')}` : ''}</Text>
           <Text style={[type(15, 600), { marginTop: 6 }]}>{needsInfo.length} yükümlülük için bilgi veya inceleme bekleniyor</Text>
           <Text testID="home-profile-missing-list" style={[type(13, 400, { color: C.t2, lh: 1.45 }), { marginTop: 3 }]}>{needsInfo.slice(0, 3).map(o => o.title).join(' · ')}{needsInfo.length > 3 ? ` · +${needsInfo.length - 3}` : ''}</Text>
@@ -173,7 +181,7 @@ function HomeScreen() {
         </Tap>
       )}
       {!isStaff && otherSites.length > 0 && (
-        <Tap testID="home-profile-missing-other" onPress={() => router.push('/obligations')} style={{ borderWidth: 1, borderColor: C.bd, borderRadius: 14, backgroundColor: C.card, paddingVertical: 12, paddingHorizontal: 16 }}>
+        <Tap testID="home-profile-missing-other" onPress={() => router.push('/obligations')} style={{ boxShadow: '0 10px 34px rgba(60,80,120,0.09)', borderRadius: 22, backgroundColor: C.card, paddingVertical: 12, paddingHorizontal: 16 }}>
           <Text style={type(13, 500, { color: C.t2, lh: 1.45 })}>Diğer şubelerde bilgi veya inceleme bekleyen: {otherSites.map(s => `${s.name} (${s.n})`).join(' · ')} ›</Text>
         </Tap>
       )}
@@ -189,7 +197,7 @@ function HomeScreen() {
 
       {!isStaff && (
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Tap testID="home-score" onPress={() => goRoot('/report')} style={{ flex: 1, borderWidth: 1, borderColor: C.bd, borderRadius: 18, backgroundColor: C.card, padding: 14 }}>
+          <Tap testID="home-score" onPress={() => goRoot('/report')} style={{ flex: 1, boxShadow: '0 10px 34px rgba(60,80,120,0.09)', borderRadius: 28, backgroundColor: C.card, padding: 14 }}>
             <Eyebrow>UYUM GÖSTERGESİ</Eyebrow>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 8 }}>
               <Text style={type(24, 700)}>{ind.data?.score ?? '—'}</Text>
@@ -198,7 +206,7 @@ function HomeScreen() {
             <Bar pct={(ind.data?.score ?? 0) / 100} height={5} color={ind.data ? STATUS_TEXT[ind.data.status][1] : C.t3} style={{ marginTop: 8 }} />
             <Text style={[type(12, 600, { color: ind.data ? STATUS_TEXT[ind.data.status][1] : C.t3 }), { marginTop: 7 }]}>{ind.data ? STATUS_TEXT[ind.data.status][0] : 'Hesaplanıyor'}</Text>
           </Tap>
-          <Tap testID="home-risk" onPress={() => router.push('/risk')} style={{ flex: 1, borderWidth: 1, borderColor: risk.counts.crit ? tint.crit(0.4) : C.bd, borderRadius: 18, backgroundColor: C.card, padding: 14 }}>
+          <Tap testID="home-risk" onPress={() => router.push('/risk')} style={{ flex: 1, borderWidth: 1, borderColor: risk.counts.crit ? tint.crit(0.4) : C.bd, borderRadius: 28, backgroundColor: C.card, padding: 14 }}>
             <Eyebrow>CEZA VE YASAL RİSK</Eyebrow>
             <Text testID="home-risk-count" style={[type(24, 700, { color: risk.counts.crit ? C.crit : C.t1 }), { marginTop: 8 }]}>{risk.ready ? risk.counts.all : '—'}</Text>
             <Text style={[type(12, 400, { color: C.t2, lh: 1.35 }), { marginTop: 7 }]}>
@@ -215,12 +223,12 @@ function HomeScreen() {
 function Priority({ testID, tone, eyebrow: label, title, lines, who, children }: { testID: string; tone: 'crit' | 'warn' | 'lime'; eyebrow: string; title: string; lines: string[]; who?: string; children: React.ReactNode }) {
   const fg = tone === 'crit' ? C.crit : tone === 'warn' ? C.warn : C.lime;
   return (
-    <View testID={testID} style={{ borderWidth: 1, borderColor: tint[tone](0.45), borderLeftWidth: 5, borderLeftColor: fg, borderRadius: 18, backgroundColor: C.card, padding: 16, ...lift }}>
+    <View testID={testID} style={{ borderRadius: 28, backgroundColor: C.card, padding: 18, ...lift }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
         {tone === 'crit' ? <WarnIcon color={fg} /> : null}
         <Text style={[type(11, 800, { ls: 0.08, color: fg }), { flexShrink: 1 }]}>{label}</Text>
       </View>
-      <Text style={[type(19, 700, { ls: -0.015, lh: 1.25 }), { marginTop: 8 }]}>{title}</Text>
+      <Text style={[type(21, 600, { ls: -0.03, lh: 1.2 }), { marginTop: 8 }]}>{title}</Text>
       {lines.filter(Boolean).map(l => <Text key={l} style={[type(13.5, 400, { color: C.t2, lh: 1.4 }), { marginTop: 4 }]}>{l}</Text>)}
       {who ? <Text testID="home-priority-who" style={[type(13.5, 700, { color: /atanmadı/.test(who) ? C.warn : C.t1 }), { marginTop: 4 }]}>{who}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>{children}</View>
@@ -248,7 +256,8 @@ function Ring({ done, total }: { done: number; total: number }) {
 export function TaskLine({ t, showAssignee = false, note }: { t: Task; showAssignee?: boolean; note?: string }) {
   const done = t.status === 'done';
   return (
-    <Tap testID={`task-${t.id}`} onPress={() => router.push(`/task/${t.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 13, borderWidth: 1, borderColor: C.bd, borderRadius: 16, backgroundColor: C.card, paddingVertical: 14, paddingHorizontal: 14 }}>
+    <Tap testID={`task-${t.id}`} onPress={() => router.push(`/task/${t.id}`)} style={[{ flexDirection: 'row', alignItems: 'center', gap: 13, borderRadius: 24, backgroundColor: C.card, paddingVertical: 15, paddingHorizontal: 15 }, soft]}>
+      <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 4, backgroundColor: done ? (t.outcome === 'nonconforming' ? C.crit : C.lime) : t.status === 'missed' || new Date(t.due_at) < new Date() ? C.warn : C.ringIdle }} />
       <View style={{ width: 28, height: 28, borderRadius: 999, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
         borderColor: done ? (t.outcome === 'nonconforming' ? C.crit : C.lime) : C.ringIdle, backgroundColor: done ? (t.outcome === 'nonconforming' ? C.crit : C.accent) : 'transparent' }}>
         <Text style={type(12, 800, { color: t.outcome === 'nonconforming' ? C.card : C.ink })}>{done ? (t.outcome === 'nonconforming' ? '!' : '✓') : ''}</Text>

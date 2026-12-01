@@ -50,7 +50,7 @@ export function EvidencePreview({ id, label }: { id: string; label: string }) {
         <View style={{ gap: 6 }}>
           <Image testID={`evidence-image-${id}`} accessibilityLabel={label} source={{ uri }} resizeMode="contain"
             onError={() => { setError('Görsel okunamadı (dosya bozuk ya da desteklenmeyen biçim).'); setState('error'); }}
-            style={{ width: '100%', height: 260, borderRadius: 12, backgroundColor: C.chip }} />
+            style={{ width: '100%', height: 260, borderRadius: 18, backgroundColor: C.chip }} />
           <View style={{ flexDirection: 'row', gap: 7 }}>
             <GhostButton testID={`evidence-newtab-${id}`} label="Tam boyut" height={32} size={11}
               onPress={async () => { try { await openEvidence(token, company!.id, id); } catch (e) { setError((e as Error).message); setState('error'); } }} />
@@ -58,7 +58,7 @@ export function EvidencePreview({ id, label }: { id: string; label: string }) {
         </View>
       ) : null}
       {state === 'error' ? (
-        <View testID={`evidence-error-${id}`} style={{ gap: 6, borderWidth: 1, borderColor: tint.crit(0.3), borderRadius: 12, padding: 10 }}>
+        <View testID={`evidence-error-${id}`} style={{ gap: 6, borderWidth: 1, borderColor: tint.crit(0.3), borderRadius: 18, padding: 10 }}>
           <Text style={type(12, 500, { color: C.crit, lh: 1.45 })}>{error}</Text>
           <GhostButton testID={`evidence-retry-${id}`} label="Yeniden dene" height={32} size={11} style={{ alignSelf: 'flex-start' }} onPress={() => void load()} />
         </View>

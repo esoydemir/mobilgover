@@ -71,7 +71,7 @@ export default function NewServiceRoute() {
       <Field label="Sorunu kendi cümlelerinle anlat" testID="svc-desc" value={description} onChangeText={setDescription} multiline placeholder="ör. Mutfak arkadaki buzdolabı 12 °C gösteriyor, kapı contası açık kalıyor." />
       <Field label="Kısa başlık" testID="svc-title" value={title} onChangeText={setTitle} />
       {sugg.length && !cat ? (
-        <View testID="svc-suggest" style={{ borderWidth: 1, borderColor: tint.info(0.35), borderRadius: 16, padding: 12, gap: 6 }}>
+        <View testID="svc-suggest" style={{ borderWidth: 1, borderColor: tint.info(0.35), borderRadius: 24, padding: 12, gap: 6 }}>
           <Text style={type(11, 700, { ls: 0.08, color: C.info })}>ÖNERİLEN HİZMET TÜRÜ</Text>
           {sugg.map(sg => (
             <Tap key={sg.code} testID={`svc-suggest-${sg.code}`} onPress={() => setCat(sg.code)}>
@@ -84,7 +84,7 @@ export default function NewServiceRoute() {
       <Text style={type(12.5, 600)}>Hangi hizmet?</Text>
       <Text style={type(11.5, 400, { color: C.t3, lh: 1.45 })}>Seçtiğin kategori bir teşhis değildir; yalnızca talebin hangi uzmanlara gideceğini belirler. Listede ihtiyacına uyan hizmet yoksa ilgisiz bir kategori seçme: o hizmet şu an burada tanımlı değil, talep açılmaz. Aynı konuda iki kategori arasında kaldıysan birini seç; uzman kapsamı teklifinde netleştirir.</Text>
       {!cats.data ? <Loading /> : cats.data.filter(c => !only || only.includes(c.code)).map(c => (
-        <Tap key={c.code} testID={`svc-cat-${c.code}`} onPress={() => setCat(c.code)} style={{ borderWidth: 1, borderColor: cat === c.code ? tint.lime(0.4) : C.bd, backgroundColor: cat === c.code ? tint.lime(0.06) : C.card, borderRadius: 18, padding: 14, gap: 6 }}>
+        <Tap key={c.code} testID={`svc-cat-${c.code}`} onPress={() => setCat(c.code)} style={{ borderWidth: 1, borderColor: cat === c.code ? tint.lime(0.4) : C.bd, backgroundColor: cat === c.code ? tint.lime(0.06) : C.card, borderRadius: 28, padding: 14, gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={[type(14, 600), { flex: 1 }]}>{c.name}</Text>
             {c.is_example ? <ExampleBadge label="ÖRNEK KATEGORİ" /> : null}
@@ -113,7 +113,7 @@ export default function NewServiceRoute() {
                 const on = chosen.includes(p.id);
                 return (
                   <Tap key={p.id} testID={`svc-pick-${p.id}`} onPress={() => setChosen(c => on ? c.filter(x => x !== p.id) : c.length < 5 ? [...c, p.id] : c)}
-                    style={{ borderWidth: 1, borderColor: on ? tint.lime(0.5) : C.bd, borderRadius: 16, padding: 11, gap: 2 }}>
+                    style={{ borderWidth: 1, borderColor: on ? tint.lime(0.5) : C.bd, borderRadius: 24, padding: 11, gap: 2 }}>
                     <Text style={type(13, 600, { color: on ? C.lime : C.t1 })}>{on ? '✓ ' : ''}{p.display_name}</Text>
                     <Text style={type(11.5, 400, { color: C.t2 })}>{p.headline} · {[p.city, p.district].filter(Boolean).join(' / ')} · {p.verified_credentials} doğrulanmış belge{p.reviewed_jobs ? ` · ${p.reviewed_jobs} değerlendirilmiş iş (${p.rating})` : ''}</Text>
                   </Tap>

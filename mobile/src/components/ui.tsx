@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { C, SEV, eyebrow, tint, type, type Sev } from '../theme';
+import { C, R, SEV, eyebrow, soft, tint, type, type Sev } from '../theme';
 
 export const nativeDriver = Platform.OS !== 'web';
 
@@ -9,22 +9,32 @@ export const nativeDriver = Platform.OS !== 'web';
 export const MIN_TAP = 44;
 
 export function Tap({ style, children, disabled, ...rest }: PressableProps & { style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+  // react-native-web `accessibilityState`i okumaz: seçili/açık/işaretli durumu ekran okuyucuya aria ile verilir.
+  const st = rest.accessibilityState, role = rest.accessibilityRole ?? 'button';
+  const aria = Platform.OS === 'web' && st ? {
+    'aria-expanded': st.expanded,
+    'aria-selected': role === 'tab' ? st.selected : undefined,
+    'aria-pressed': role === 'button' ? st.selected : undefined,
+    'aria-checked': role === 'radio' ? st.selected : st.checked,
+  } : null;
   return (
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
-      style={({ pressed }) => [{ minHeight: MIN_TAP, minWidth: MIN_TAP }, style, pressed && !disabled && { opacity: 0.82 }]}
+      style={({ pressed }) => [{ minHeight: MIN_TAP, minWidth: MIN_TAP }, style, pressed && !disabled && { opacity: 0.85, transform: [{ scale: 0.97 }] }]}
       {...rest}
+      {...(aria as object)}
     >
       {children}
     </Pressable>
   );
 }
 
-export function Card({ children, style, radius = 18, border = C.bd, bg = C.card, testID }: {
+export function Card({ children, style, radius = R.card, border, bg = C.card, testID }: {
   children: ReactNode; style?: StyleProp<ViewStyle>; radius?: number; border?: string; bg?: string; testID?: string;
 }) {
-  return <View testID={testID} style={[{ borderWidth: 1, borderColor: border, borderRadius: radius, backgroundColor: bg, paddingVertical: 15, paddingHorizontal: 16 }, style]}>{children}</View>;
+  // Kenarlık yalnız anlam taşıdığında (uygunsuz, uyarı) verilir.
+  return <View testID={testID} style={[{ borderRadius: radius, backgroundColor: bg, paddingVertical: 18, paddingHorizontal: 19 }, soft, border ? { borderWidth: 1.5, borderColor: border } : null, style]}>{children}</View>;
 }
 
 export const Eyebrow = ({ children, color, style }: { children: ReactNode; color?: string; style?: StyleProp<TextStyle> }) => (
@@ -34,7 +44,7 @@ export const Eyebrow = ({ children, color, style }: { children: ReactNode; color
 /** Rounded status chip ("KRİTİK", "GEÇERLİ", …). */
 export function Pill({ label, fg, bg, size = 9.5, ls = 0.08, style }: { label: string; fg: string; bg: string; size?: number; ls?: number; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[{ paddingVertical: 3, paddingHorizontal: 8, borderRadius: 7, backgroundColor: bg }, style]}>
+    <View style={[{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: R.pill, backgroundColor: bg }, style]}>
       <Text style={type(size, 700, { ls, color: fg })}>{label}</Text>
     </View>
   );
@@ -44,7 +54,7 @@ export const SevPill = ({ sev, big }: { sev: Sev; big?: boolean }) => (
   <Pill label={SEV[sev].label} fg={SEV[sev].fg} bg={SEV[sev].bg} ls={big ? 0.09 : 0.08} style={big && { paddingVertical: 5, paddingHorizontal: 9 }} />
 );
 
-type PrimaryProps = { label: string; onPress?: () => void; height?: number; size?: number; style?: StyleProp<ViewStyle>; disabled?: boolean; glow?: boolean; testID?: string; why?: string | null };
+type PrimaryProps = { label: string; onPress?: () => void; height?: number; size?: number; style?: StyleProp<ViewStyle>; disabled?: boolean; glow?: boolean; testID?: string; why?: string | null; color?: string };
 
 /** B-03: why a button is inactive (what is missing or not allowed), written next to it. Undefined when nothing is missing. */
 export const shortWhy = (value: string, min: number, what: string) => { const n = value.trim().length; return n < min ? `${what} en az ${min} karakter olmalı (şu an ${n}).` : undefined; };
@@ -56,19 +66,19 @@ export function PrimaryButton(props: PrimaryProps) {
   if (props.disabled && props.why) return <View style={[{ gap: 5 }, props.style]}><PrimaryBtn {...props} style={undefined} /><Why text={props.why} testID={props.testID} /></View>;
   return <PrimaryBtn {...props} />;
 }
-function PrimaryBtn({ label, onPress, height = 52, size = 15, style, disabled, testID }: PrimaryProps) {
+function PrimaryBtn({ label, onPress, height = 52, size = 15, style, disabled, testID, color = C.ink }: PrimaryProps) {
   return (
     <Tap
       testID={testID}
       onPress={onPress}
       disabled={disabled}
       style={[
-        { minHeight: Math.max(height, MIN_TAP), borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 6 },
-        disabled ? { backgroundColor: C.tile, borderWidth: 1, borderColor: C.bd } : { backgroundColor: C.accent },
+        { minHeight: Math.max(height, MIN_TAP), borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22, paddingVertical: 6 },
+        disabled ? { backgroundColor: C.tile } : { backgroundColor: C.accent },
         style,
       ]}
     >
-      <Text style={[type(size, 700, { color: disabled ? C.t3 : C.ink }), { textAlign: 'center' }]}>{label}</Text>
+      <Text style={[type(size, 700, { color: disabled ? C.t3 : color }), { textAlign: 'center' }]}>{label}</Text>
     </Tap>
   );
 }
@@ -78,9 +88,9 @@ export function GhostButton(props: GhostProps) {
   if (props.disabled && props.why) return <View style={[{ gap: 5 }, props.style]}><GhostBtn {...props} style={undefined} /><Why text={props.why} testID={props.testID} /></View>;
   return <GhostBtn {...props} />;
 }
-function GhostBtn({ label, onPress, height = 48, size = 14, style, color = C.t1, border = C.bds, bg = C.card, testID, disabled }: GhostProps) {
+function GhostBtn({ label, onPress, height = 48, size = 14, style, color = C.t1, border, bg = C.chip, testID, disabled }: GhostProps) {
   return (
-    <Tap testID={testID} disabled={disabled} onPress={onPress} style={[{ minHeight: Math.max(height, MIN_TAP), borderRadius: 14, borderWidth: 1, borderColor: border, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 6 }, disabled ? { opacity: 0.55 } : null, style]}>
+    <Tap testID={testID} disabled={disabled} onPress={onPress} style={[{ minHeight: Math.max(height, MIN_TAP), borderRadius: R.pill, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 6 }, border ? { borderWidth: 1, borderColor: border } : null, disabled ? { opacity: 0.55 } : null, style]}>
       <Text style={[type(size, 600, { color }), { textAlign: 'center' }]}>{label}</Text>
     </Tap>
   );
@@ -92,9 +102,9 @@ export function FilterChip({ label, active, onPress, px = 15, testID }: { label:
     <Tap
       testID={testID}
       onPress={onPress}
+      accessibilityState={{ selected: active }}
       style={{
-        minHeight: MIN_TAP, paddingHorizontal: px, borderRadius: 12, justifyContent: 'center', borderWidth: 1,
-        borderColor: active ? C.accent : C.bd, backgroundColor: active ? C.accent : C.card,
+        minHeight: MIN_TAP, paddingHorizontal: px, borderRadius: R.pill, justifyContent: 'center', backgroundColor: active ? C.accent : C.card,
       }}
     >
       <Text style={type(13, active ? 700 : 600, { color: active ? C.ink : C.t2 })}>{label}</Text>
@@ -103,7 +113,7 @@ export function FilterChip({ label, active, onPress, px = 15, testID }: { label:
 }
 
 /** Square tile holding an emoji or initials. */
-export function Tile({ children, size = 38, radius = 12, fontSize = 17, initials }: { children: ReactNode; size?: number; radius?: number; fontSize?: number; initials?: boolean }) {
+export function Tile({ children, size = 40, radius = R.pill, fontSize = 17, initials }: { children: ReactNode; size?: number; radius?: number; fontSize?: number; initials?: boolean }) {
   return (
     <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={initials ? type(fontSize, 700, { color: C.t2 }) : { fontSize }}>{children}</Text>
@@ -114,11 +124,11 @@ export function Tile({ children, size = 38, radius = 12, fontSize = 17, initials
 export const Chevron = ({ size = 15 }: { size?: number }) => <Text style={type(size, 400, { color: C.t3 })}>›</Text>;
 
 /** Tinted callout block (blue info, amber warning, lime hint). */
-export function Callout({ tone, title, body, children, radius = 18 }: { tone: 'info' | 'warn' | 'lime'; title?: string; body?: ReactNode; children?: ReactNode; radius?: number }) {
+export function Callout({ tone, title, body, children, radius = R.inner }: { tone: 'info' | 'warn' | 'lime'; title?: string; body?: ReactNode; children?: ReactNode; radius?: number }) {
   const fg = tone === 'info' ? C.info : tone === 'warn' ? C.warn : C.lime;
   const t = tone === 'info' ? tint.info : tone === 'warn' ? tint.warn : tint.lime;
   return (
-    <View style={{ borderWidth: 1, borderColor: t(tone === 'warn' ? 0.26 : tone === 'info' ? 0.24 : 0.22), backgroundColor: t(tone === 'lime' ? 0.04 : tone === 'warn' ? 0.05 : 0.06), borderRadius: radius, paddingVertical: 14, paddingHorizontal: 16 }}>
+    <View style={{ backgroundColor: t(0.1), borderRadius: radius, paddingVertical: 15, paddingHorizontal: 18 }}>
       {title ? <Text style={type(13.5, 600, { color: fg })}>{title}</Text> : null}
       {body ? <Text style={[type(12, 400, { lh: 1.5, color: C.t2 }), title ? { marginTop: 5 } : null]}>{body}</Text> : null}
       {children}
@@ -139,7 +149,7 @@ export function StepMark({ state, size = 22 }: { state: 'done' | 'active' | 'tod
 /** Round checkbox + title + severity chip, used on Home and Tasks. */
 export function TaskRow({ title, meta, sev, done, onToggle, onOpen }: { title: string; meta: string; sev: Sev; done: boolean; onToggle: () => void; onOpen: () => void }) {
   return (
-    <View style={[s.row, { borderRadius: 24, paddingVertical: 16, paddingHorizontal: 17, gap: 13 }]}>
+    <View style={[s.row, soft, { borderRadius: R.card, paddingVertical: 16, paddingHorizontal: 17, gap: 13 }]}>
       <Tap
         onPress={onToggle}
         accessibilityLabel={done ? 'Tamamlanmadı olarak işaretle' : 'Tamamlandı olarak işaretle'}
@@ -213,6 +223,6 @@ export function Rise({ children, delay = 0, duration = 260, style }: { children:
 }
 
 export const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.bd, backgroundColor: C.card },
+  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card },
   stack: { gap: 12 },
 });

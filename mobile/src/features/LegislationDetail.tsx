@@ -211,7 +211,7 @@ export function LegislationDetail({ id, embedded = false, onChanged }: { id: str
               <Field testID="leg-p-reason" label="Sürüm notu" value={prop.changeReason} onChangeText={v => set({ changeReason: v })} />
               <Field testID="leg-p-cond" label="Kapsam koşulu (JSON; işletme bilgisi alanları)" value={condText} onChangeText={setCondText} multiline />
               {(prop.templates ?? []).map((t: any, i: number) => (
-                <View key={i} style={{ gap: 6, borderWidth: 1, borderColor: C.bd, borderRadius: 14, padding: 10 }}>
+                <View key={i} style={{ gap: 6, borderWidth: 1, borderColor: C.bd, borderRadius: 22, padding: 10 }}>
                   <Text style={type(11, 700, { ls: 0.08, color: C.t3 })}>GÖREV ŞABLONU {i + 1}</Text>
                   <Field testID={`leg-t-title-${i}`} label="Görev adı" value={t.title} onChangeText={v => setTpl(i, { title: v })} />
                   <Field testID={`leg-t-instr-${i}`} label="Talimat" value={t.instructions} onChangeText={v => setTpl(i, { instructions: v })} multiline />

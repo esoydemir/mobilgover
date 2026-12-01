@@ -139,7 +139,7 @@ function CauseChips({ value, onChange }: { value: Cause[]; onChange: (v: Cause[]
         return (
           <Tap key={c} testID={`cause-${c}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
             onPress={() => onChange(on ? value.filter(x => x !== c) : [...value, c])}
-            style={{ flexDirection: 'row', gap: 10, alignItems: 'center', borderWidth: 1, borderColor: on ? tint.lime(0.4) : C.bd, backgroundColor: on ? tint.lime(0.07) : C.chip, borderRadius: 16, padding: 11 }}>
+            style={{ flexDirection: 'row', gap: 10, alignItems: 'center', borderWidth: 1, borderColor: on ? tint.lime(0.4) : C.bd, backgroundColor: on ? tint.lime(0.07) : C.chip, borderRadius: 24, padding: 11 }}>
             <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: on ? C.lime : C.ringIdle, backgroundColor: on ? C.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
               <Text style={type(11, 800, { color: C.ink })}>{on ? '✓' : ''}</Text>
             </View>
@@ -279,7 +279,7 @@ export function SupportCard({ n, base, reload, onFollowUp, onAssign }: { n: NcrD
       <Text style={type(11.5, 400, { color: C.t3, lh: 1.45 })}>İlk değerlendirmedeki nedenlere göre. Öneriler yalnızca yol gösterir; sen onaylamadan hiçbir talep, sipariş ya da kapanış olmaz.</Text>
       {n.suggestions.length > 1 ? <Text style={type(11.5, 500, { color: C.t2 })}>{new Set(n.suggestions.map(s => s.category)).size} neden için {n.suggestions.length} öneri.</Text> : null}
       {n.suggestions.map((s, i) => s.dismissed ? (
-        <View key={i} testID={`support-${s.kind}`} style={{ borderWidth: 1, borderColor: C.bd, borderStyle: 'dashed', borderRadius: 16, padding: 12, gap: 4 }}>
+        <View key={i} testID={`support-${s.kind}`} style={{ borderWidth: 1, borderColor: C.bd, borderStyle: 'dashed', borderRadius: 24, padding: 12, gap: 4 }}>
           <Text style={type(10, 700, { ls: 0.08, color: C.t3 })}>{CAUSE_LABEL[s.category][0].toLocaleUpperCase('tr')} · KENARA KONULDU</Text>
           <Text style={type(12.5, 600, { color: C.t2 })}>{s.title}</Text>
           <Text style={type(11.5, 400, { color: C.t3, lh: 1.45 })}>Gerekçe: {s.dismissed.reason}{s.dismissed.replacement ? ` · Yerine: ${s.dismissed.replacement}` : ''} · {s.dismissed.by}</Text>
@@ -288,7 +288,7 @@ export function SupportCard({ n, base, reload, onFollowUp, onAssign }: { n: NcrD
             onSave={() => run(() => post(`${base}/suggestions`, { key: s.key, decision: 'restored', reason: reason.trim() }), 'Öneri geri alındı')} onCancel={() => setDeciding(null)} /> : null}
         </View>
       ) : (
-        <View key={i} testID={`support-${s.kind}`} style={{ borderWidth: 1, borderColor: C.bd, borderRadius: 16, padding: 12, gap: 6 }}>
+        <View key={i} testID={`support-${s.kind}`} style={{ borderWidth: 1, borderColor: C.bd, borderRadius: 24, padding: 12, gap: 6 }}>
           <Text style={type(10, 700, { ls: 0.08, color: C.t3 })}>{CAUSE_LABEL[s.category][0].toLocaleUpperCase('tr')}</Text>
           <Text style={type(13.5, 600)}>{s.title}</Text>
           <Text style={type(12, 400, { color: C.t2, lh: 1.45 })}>{s.body}</Text>
@@ -556,7 +556,7 @@ function ActionRow({ a, n, base, reload, me }: { a: NcrDetail['actions'][number]
   };
   const open = async (id: string) => { setError(null); try { await openEvidence(token, company!.id, id); } catch (e) { setError((e as Error).message); } };
   return (
-    <View testID={`action-${a.id}`} style={{ borderWidth: 1, borderColor: a.overdue && a.status === 'open' ? tint.crit(0.3) : a.can_verify ? tint.warn(0.35) : C.bd, borderRadius: 16, padding: 12, gap: 5 }}>
+    <View testID={`action-${a.id}`} style={{ borderWidth: 1, borderColor: a.overdue && a.status === 'open' ? tint.crit(0.3) : a.can_verify ? tint.warn(0.35) : C.bd, borderRadius: 24, padding: 12, gap: 5 }}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         <Text style={[type(10, 700, { ls: 0.08, color: C.t3 }), { flex: 1 }]}>{ACTION_KIND[a.kind]!.toLocaleUpperCase('tr')}</Text>
         <Text testID={`action-state-${a.id}`} style={type(10, 700, { ls: 0.08, color: st.color })}>{st.label}</Text>
@@ -740,7 +740,7 @@ export function TrainingCard({ n }: { n: NcrDetail }) {
       {n.trainings.map(t => {
         const [label, color] = TSTATE(t.state);
         return (
-          <Tap key={t.id} testID={`ncr-training-${t.id}`} onPress={() => router.push(`/training/a/${t.id}`)} style={{ borderWidth: 1, borderColor: C.bd, borderRadius: 16, padding: 12, gap: 4 }}>
+          <Tap key={t.id} testID={`ncr-training-${t.id}`} onPress={() => router.push(`/training/a/${t.id}`)} style={{ borderWidth: 1, borderColor: C.bd, borderRadius: 24, padding: 12, gap: 4 }}>
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
               <Text style={[type(13, 600), { flex: 1 }]}>{t.title}</Text>
               <Text style={type(10, 700, { ls: 0.08, color: color as string })}>{label}</Text>

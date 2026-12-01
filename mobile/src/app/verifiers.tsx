@@ -97,7 +97,7 @@ export default function VerifiersRoute() {
       {!q.data && q.loading ? <Loading /> : null}
       {q.data?.length === 0 ? <Empty title="Henüz dış doğrulayıcı yok" /> : null}
       {(q.data ?? []).map(g => (
-        <View key={g.id} testID={`verifier-${g.email}`} style={{ borderWidth: 1, borderColor: g.active ? tint.lime(0.3) : C.bd, borderRadius: 18, padding: 13, gap: 5 }}>
+        <View key={g.id} testID={`verifier-${g.email}`} style={{ borderWidth: 1, borderColor: g.active ? tint.lime(0.3) : C.bd, borderRadius: 28, padding: 13, gap: 5 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <Text style={[type(13.5, 600), { flex: 1 }]}>{g.email}</Text>
             <Pill label={g.active ? 'ETKİN' : g.revoked_at ? 'KALDIRILDI' : 'SÜRESİ DOLDU'} fg={g.active ? C.lime : C.t3} bg={C.chip} />

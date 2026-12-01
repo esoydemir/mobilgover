@@ -43,7 +43,7 @@ export default function AssignTrainingRoute() {
       {params.ncrId && ncr.data ? <Text style={type(12.5, 500, { color: C.warn, lh: 1.45 })}>Uygunsuzluk: {ncr.data.title}. Eğitim bu kayda bağlanır; tamamlanması kaydı kapatmaz, sahada etkinliği ayrıca doğrulanır.</Text> : null}
       <Eyebrow>EĞİTİM</Eyebrow>
       {!courses.data ? <Loading /> : list.map(c => (
-        <Tap key={c.id} testID={`tr-pick-${c.id}`} onPress={() => setCourse(c.id)} style={{ borderWidth: 1, borderColor: course === c.id ? tint.lime(0.4) : C.bd, backgroundColor: course === c.id ? tint.lime(0.06) : C.card, borderRadius: 18, padding: 13, gap: 5 }}>
+        <Tap key={c.id} testID={`tr-pick-${c.id}`} onPress={() => setCourse(c.id)} style={{ borderWidth: 1, borderColor: course === c.id ? tint.lime(0.4) : C.bd, backgroundColor: course === c.id ? tint.lime(0.06) : C.card, borderRadius: 28, padding: 13, gap: 5 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <Text style={[type(13.5, 600), { flex: 1 }]}>{c.published!.title}</Text>
             {related.has(c.id) ? <Text style={type(10, 700, { ls: 0.08, color: C.lime })}>BU KONUYLA İLGİLİ</Text> : null}

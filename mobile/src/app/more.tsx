@@ -57,7 +57,7 @@ export default function MoreRoute() {
           <View style={{ flexDirection: 'row', gap: 7, flexWrap: 'wrap' }}>
             {sites.map(st => (
               <Tap key={st.id} testID={`site-pick-${st.id}`} onPress={() => selectSite(st.id)}
-                style={{ paddingHorizontal: 13, minHeight: 44, borderRadius: 12, justifyContent: 'center', borderWidth: 1, borderColor: st.id === siteId ? tint.lime(0.5) : C.bd, backgroundColor: st.id === siteId ? tint.lime(0.1) : 'transparent' }}>
+                style={{ paddingHorizontal: 13, minHeight: 44, borderRadius: 18, justifyContent: 'center', borderWidth: 1, borderColor: st.id === siteId ? tint.lime(0.5) : C.bd, backgroundColor: st.id === siteId ? tint.lime(0.1) : 'transparent' }}>
                 <Text style={type(12, 600, { color: st.id === siteId ? C.lime : C.t2 })}>{st.name}</Text>
               </Tap>
             ))}
@@ -71,7 +71,7 @@ export default function MoreRoute() {
         return (
           <View key={title} style={{ gap: 6 }}>
             <Text accessibilityRole="header" style={type(11, 700, { ls: 0.08, color: C.t3 })}>{title}</Text>
-            <View style={{ borderWidth: 1, borderColor: C.bd, borderRadius: 16, backgroundColor: C.card, overflow: 'hidden' }}>
+            <View style={{ boxShadow: '0 10px 34px rgba(60,80,120,0.09)', borderRadius: 24, backgroundColor: C.card, overflow: 'hidden' }}>
               {rows.map((m, i) => (
                 <Tap key={m.label} testID={`more-${String(m.href).slice(1)}`} onPress={() => router.push(m.href)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 10, paddingHorizontal: 14, borderTopWidth: i ? 1 : 0, borderTopColor: C.bd }}>
                   <View style={{ flex: 1 }}>

@@ -53,7 +53,7 @@ export default function RiskRoute() {
 
       <View testID="risk-classes" style={{ flexDirection: 'row', gap: 8 }}>
         {([['confirmed', 'KESİNLEŞMİŞ CEZA', 0, null], ['potential', 'POTANSİYEL RİSK', r.counts.potential, 'potential'], ['doc', 'EKSİK BELGE', r.counts.doc, 'doc']] as const).map(([k, label, n, f]) => (
-          <Tap key={k} testID={`risk-class-${k}`} onPress={f ? () => setFilter(f) : undefined} style={{ flex: 1, borderWidth: 1, borderColor: f && filter === f ? tint.lime(0.4) : C.bd, borderRadius: 18, backgroundColor: C.card, paddingVertical: 12, paddingHorizontal: 9, gap: 4 }}>
+          <Tap key={k} testID={`risk-class-${k}`} onPress={f ? () => setFilter(f) : undefined} style={{ flex: 1, borderWidth: 1, borderColor: f && filter === f ? tint.lime(0.4) : C.bd, borderRadius: 28, backgroundColor: C.card, paddingVertical: 12, paddingHorizontal: 9, gap: 4 }}>
             <Text style={type(9.5, 700, { ls: 0.01, color: C.t3 })}>{label}</Text>
             <Text style={type(24, 600, { ls: -0.03 })}>{r.ready || k === 'confirmed' ? n : '—'}</Text>
           </Tap>
@@ -77,7 +77,7 @@ export default function RiskRoute() {
       ) : null}
 
       {rows.map(i => (
-        <View key={i.key} testID={`risk-item-${i.key}`} style={{ borderWidth: 1, borderColor: i.sev === 'crit' ? tint.crit(0.28) : C.bd, borderRadius: 16, backgroundColor: C.card, padding: 15, gap: 8 }}>
+        <View key={i.key} testID={`risk-item-${i.key}`} style={{ borderWidth: 1, borderColor: i.sev === 'crit' ? tint.crit(0.28) : C.bd, borderRadius: 24, backgroundColor: C.card, padding: 15, gap: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <SevPill sev={i.sev} />
             <Pill label={KIND_LABEL[i.kind]} fg={C.t2} bg={C.chip} />

@@ -15,7 +15,7 @@ export function ToastView() {
       style={{
         position: 'absolute', left: 16, right: 16, top: insets.top + 14, zIndex: 12,
         flexDirection: 'row', gap: 12, alignItems: 'center',
-        borderWidth: 1, borderColor: C.bds, borderRadius: 16, backgroundColor: C.card,
+        borderWidth: 1, borderColor: C.bds, borderRadius: 24, backgroundColor: C.card,
         paddingVertical: 14, paddingHorizontal: 16, ...lift,
       }}
     >

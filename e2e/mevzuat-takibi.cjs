@@ -150,7 +150,7 @@ const api = async (token, method, path, body) => {
 
   // ── 5) Alan uzmanı onayı (mevcut yönetim ekranı) ──
   const uzman = await session(EM.uzman);
-  await uzman.open('/admin');
+  await uzman.open('/admin?tab=rules');
   await uzman.id('admin-reason').fill('Gıda güvenliği açısından uygun (sentetik).');
   await uzman.text('food_safety alanında onayla (alan uzmanı)').click(); await wait(2500);
   check('Alan uzmanı incelemesi kaydedildi', num(`select count(*) from rule_area_reviews ra join rule_versions rv on rv.id=ra.rule_version_id join rules r on r.id=rv.rule_id where r.code='EX-LEG-LPG' and ra.decision='approved'`) === 1);
@@ -221,7 +221,7 @@ const api = async (token, method, path, body) => {
   await yazar.id('leg-p-cond').fill(JSON.stringify({ fact: 'activity.food_preparation', op: 'eq', value: true }));
   await yazar.id('leg-p-save').click(); await wait(3000);
   await yazar.id('leg-prepare').click(); await wait(3000);
-  await uzman.open('/admin'); await uzman.id('admin-reason').fill('Uygun (sentetik).');
+  await uzman.open('/admin?tab=rules'); await uzman.id('admin-reason').fill('Uygun (sentetik).');
   await uzman.text('food_safety alanında onayla (alan uzmanı)').click(); await wait(2500);
   const tBefore = ruleTasks('EX-LEG-SAGLIK', siteA), nBefore = notifs(bId);
   await onay.open(`/legislation/${bId}`);
@@ -287,7 +287,7 @@ const api = async (token, method, path, body) => {
   const rb = await yazar.body();
   check('Kaldırma önizlemesi: yükümlülük sona erer ve açık görevlere etkisi yazılı', rb.includes('YÜKÜMLÜLÜK SONA ERER') && rb.includes('açık görev kapanır'));
   await yazar.id('leg-prepare').click(); await wait(3000);
-  await uzman.open('/admin'); await uzman.id('admin-reason').fill('Yürürlükten kaldırma uygun (sentetik).');
+  await uzman.open('/admin?tab=rules'); await uzman.id('admin-reason').fill('Yürürlükten kaldırma uygun (sentetik).');
   await uzman.text('food_safety alanında onayla (alan uzmanı)').click(); await wait(2500);
   await onay.open(`/legislation/${rId}`);
   await onay.id('leg-reason').fill('Resmî kaynakta açıkça yürürlükten kaldırılmış.'); await onay.id('leg-approve').click(); await wait(5000);

@@ -51,7 +51,7 @@ export default function ObligationRoute() {
           {e.obligation.siteName ? <Text testID="obl-detail-site" style={type(13, 600, { color: C.t2 })}>Şube: {e.obligation.siteName}</Text> : null}
           <Text style={type(14, 400, { lh: 1.5, color: C.t2 })}>{e.obligation.reason}</Text>
           {!e.obligation.isCurrent ? (
-            <View style={{ borderWidth: 1, borderColor: tint.warn(0.3), backgroundColor: tint.warn(0.06), borderRadius: 16, padding: 13, gap: 8 }}>
+            <View style={{ borderWidth: 1, borderColor: tint.warn(0.3), backgroundColor: tint.warn(0.06), borderRadius: 24, padding: 13, gap: 8 }}>
               <Text style={type(12.5, 500, { color: C.warn, lh: 1.45 })}>Bu, geçmişte verilmiş bir karar. Şu an geçerli olan karar farklı.</Text>
               <GhostButton label="Güncel kararı aç" height={36} size={12} onPress={() => router.replace(`/obligation/${e.obligation.currentId}`)} style={{ alignSelf: 'flex-start' }} />
             </View>
@@ -73,11 +73,11 @@ export default function ObligationRoute() {
               ))}
             </Card>
           ) : null}
-          <View style={{ borderWidth: 1, borderColor: e.rule.isExample ? tint.warn(0.3) : C.bd, borderRadius: 16, padding: 13 }}>
+          <View style={{ borderWidth: 1, borderColor: e.rule.isExample ? tint.warn(0.3) : C.bd, borderRadius: 24, padding: 13 }}>
             <Text style={type(12.5, 600, { color: e.rule.isExample ? C.warn : C.t1 })}>{e.rule.label}</Text>
           </View>
           {e.reviewStatus?.text ? (
-            <View testID="obligation-review-status" style={{ borderWidth: 1, borderColor: tint.warn(0.3), borderRadius: 16, padding: 13 }}>
+            <View testID="obligation-review-status" style={{ borderWidth: 1, borderColor: tint.warn(0.3), borderRadius: 24, padding: 13 }}>
               <Text style={type(12.5, 600, { color: C.warn, lh: 1.45 })}>{e.reviewStatus.text}</Text>
             </View>
           ) : null}
@@ -209,7 +209,7 @@ function DecisionCard({ e, onDone }: { e: Explanation; onDone: (newId: string) =
                 const v = proposed[f.key];
                 const on = v !== undefined;
                 return (
-                  <View key={f.key} style={{ borderWidth: 1, borderColor: on ? tint.warn(0.35) : C.bd, borderRadius: 14, padding: 11, gap: 7 }}>
+                  <View key={f.key} style={{ borderWidth: 1, borderColor: on ? tint.warn(0.35) : C.bd, borderRadius: 22, padding: 11, gap: 7 }}>
                     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                       <Text style={[type(12.5, 600), { flex: 1 }]}>{f.label}</Text>
                       <Text style={type(11.5, 500, { color: C.t2 })}>Şu an: {fmt(f.current)}</Text>
@@ -270,7 +270,7 @@ function ReviewCard({ e, onDone }: { e: Explanation; onDone: (newId: string) => 
       <Text style={type(13, 500, { lh: 1.45 })}>{r.reason}</Text>
       <Text style={type(11, 400, { color: C.t3 })}>{r.requestedByName} · {fmtDateTime(r.requestedAt)}</Text>
       {r.disputedFacts?.length ? (
-        <View style={{ gap: 5, borderWidth: 1, borderColor: C.bd, borderRadius: 14, padding: 11 }}>
+        <View style={{ gap: 5, borderWidth: 1, borderColor: C.bd, borderRadius: 22, padding: 11 }}>
           <Text style={type(10, 700, { ls: 0.08, color: C.t3 })}>İTİRAZ EDİLEN KOŞULLAR</Text>
           {r.disputedFacts.map(d => {
             const f = e.conditionFacts.find(x => x.key === d.key);
