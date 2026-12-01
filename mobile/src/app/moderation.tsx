@@ -24,7 +24,7 @@ const DECISION: Record<string, string> = { hide: 'İçeriği gizle', dismiss: '�
 
 /** Network moderation: every decision needs a reason and is recorded in the audit log. */
 function MobileModeration() {
-  const params = useLocalSearchParams<{ status?: string }>();
+  const params = useLocalSearchParams<{ status?: string; sel?: string }>();
   const [status, setStatus] = useState<'open' | 'closed' | 'appeals'>(params.status === 'closed' || params.status === 'appeals' ? params.status : 'open');
   const q = useApi<Report[]>(status === 'appeals' ? null : `/network/moderation/reports?status=${status}`);
   const ap = useApi<Appeal[]>(status === 'appeals' ? '/network/moderation/appeals' : null);
@@ -38,7 +38,7 @@ function MobileModeration() {
       </View>
       {status === 'appeals' ? (ap.error ? <ErrorBox message={ap.error} /> : !ap.data ? <Loading /> : ap.data.length === 0 ? <Empty title="Açık itiraz yok" /> : ap.data.map(a => <AppealCard key={a.id} a={a} reload={ap.reload} />)) : null}
       {q.error ? <ErrorBox message={q.error} onRetry={q.reload} /> : null}
-      {status === 'appeals' ? null : !q.data ? <Loading /> : q.data.length === 0 ? <Empty title={status === 'open' ? 'Açık şikâyet yok' : 'Karar yok'} /> : q.data.map(r => <ReportCard key={r.id} r={r} reload={q.reload} />)}
+      {status === 'appeals' ? null : !q.data ? <Loading /> : q.data.length === 0 ? <Empty title={status === 'open' ? 'Açık şikâyet yok' : 'Karar yok'} /> : q.data.filter(r => !params.sel || r.id === params.sel).map(r => <ReportCard key={r.id} r={r} reload={q.reload} />)}
     </Screen>
   );
 }

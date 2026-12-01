@@ -5,6 +5,7 @@ import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueueProvider } from '../api/queue';
 import { PrimaryButton } from '../components/ui';
 import { SessionProvider, useSession } from '../api/session';
@@ -54,14 +55,17 @@ export default function RootLayout() {
   );
 
   return (
-    <UiProvider>
-      <SessionProvider>
-        <QueueProvider>
-          <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-          {framed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.page }}>{app}</View> : wide ? <View style={{ flex: 1, backgroundColor: C.page }}>{app}</View> : app}
-        </QueueProvider>
-      </SessionProvider>
-    </UiProvider>
+    // expo-router web'de güvenli alanı hep sıfır verir; çentik ve ana ekran çizgisi env()'den burada ölçülür.
+    <SafeAreaProvider>
+      <UiProvider>
+        <SessionProvider>
+          <QueueProvider>
+            <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+            {framed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.page }}>{app}</View> : wide ? <View style={{ flex: 1, backgroundColor: C.page }}>{app}</View> : app}
+          </QueueProvider>
+        </SessionProvider>
+      </UiProvider>
+    </SafeAreaProvider>
   );
 }
 

@@ -9,12 +9,21 @@ export const nativeDriver = Platform.OS !== 'web';
 export const MIN_TAP = 44;
 
 export function Tap({ style, children, disabled, ...rest }: PressableProps & { style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+  // react-native-web `accessibilityState`i okumaz: seçili/açık/işaretli durumu ekran okuyucuya aria ile verilir.
+  const st = rest.accessibilityState, role = rest.accessibilityRole ?? 'button';
+  const aria = Platform.OS === 'web' && st ? {
+    'aria-expanded': st.expanded,
+    'aria-selected': role === 'tab' ? st.selected : undefined,
+    'aria-pressed': role === 'button' ? st.selected : undefined,
+    'aria-checked': role === 'radio' ? st.selected : st.checked,
+  } : null;
   return (
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
       style={({ pressed }) => [{ minHeight: MIN_TAP, minWidth: MIN_TAP }, style, pressed && !disabled && { opacity: 0.85, transform: [{ scale: 0.97 }] }]}
       {...rest}
+      {...(aria as object)}
     >
       {children}
     </Pressable>
@@ -93,6 +102,7 @@ export function FilterChip({ label, active, onPress, px = 15, testID }: { label:
     <Tap
       testID={testID}
       onPress={onPress}
+      accessibilityState={{ selected: active }}
       style={{
         minHeight: MIN_TAP, paddingHorizontal: px, borderRadius: R.pill, justifyContent: 'center', backgroundColor: active ? C.accent : C.card,
       }}

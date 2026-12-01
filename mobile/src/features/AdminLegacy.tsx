@@ -30,11 +30,14 @@ export function AdminLegacy({ rulesOnly = false }: { rulesOnly?: boolean }) {
   const roles = me?.platformRoles ?? [];
   const desktop = useDesktop();
   // /admin?list=verifications|authorizations: ana sayfadaki sayaçtan gelen, yalnız o kayıtları gösteren görünüm.
-  const { list, tab: tabParam } = useLocalSearchParams<{ list?: string; tab?: string }>();
+  const { list, tab: tabParam, sel } = useLocalSearchParams<{ list?: string; tab?: string; sel?: string }>();
   const only = list === 'verifications' || list === 'authorizations' ? list : null;
   const [status, setStatus] = useState<'in_review' | 'approved' | 'published' | 'draft' | 'rejected' | 'withdrawn'>('in_review');
   const rules = useApi<RuleVersion[]>(roles.some(r => r.startsWith('rule_') || r === 'platform_admin') ? `/admin/rule-versions?status=${status}` : null);
   const queue = useApi<Queue>(roles.includes('marketplace_reviewer') ? '/admin/marketplace/queue' : null);
+  // Açılıştaki karttan gelindiyse (?sel=) yalnız o kayıt gösterilir.
+  const picked = <T extends { id: string }>(l: T[]) => (only && sel ? l.filter(x => x.id === sel) : l);
+  const gone = !!only && !!sel && !!queue.data && picked<{ id: string }>(queue.data[only]).length === 0;
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [validUntil, setValidUntil] = useState('');
@@ -58,7 +61,7 @@ export function AdminLegacy({ rulesOnly = false }: { rulesOnly?: boolean }) {
   const show = (k: typeof tab) => !whole || tab === k;
 
   return (
-    <Screen noHeader={rulesOnly} title={only ? 'Yönetim · pazar yeri' : tab === 'today' ? undefined : 'Yönetim'} titleEn="Platform" contentStyle={desktop ? { maxWidth: 1240, width: '100%', alignSelf: 'center' } : undefined}>
+    <Screen noHeader={rulesOnly} root={whole} title={only === 'verifications' ? (sel ? 'Belge doğrulaması' : 'Bekleyen belgeler') : only ? (sel ? 'Kategori başvurusu' : 'Kategori başvuruları') : 'Yönetim'} titleEn="Platform" contentStyle={desktop ? { maxWidth: 1240, width: '100%', alignSelf: 'center' } : undefined}>
       {whole && tabs.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, flexGrow: 0 }} contentContainerStyle={{ gap: 7, paddingHorizontal: 16, paddingVertical: 2 }}>
           {tabs.map(([k, label]) => <FilterChip key={k} testID={`admin-tab-${k}`} label={label} px={15} active={tab === k} onPress={() => router.setParams({ tab: k })} />)}
@@ -71,7 +74,7 @@ export function AdminLegacy({ rulesOnly = false }: { rulesOnly?: boolean }) {
         </View>
       ) : null}
       {error ? <ErrorBox message={error} /> : null}
-      {only ? <GhostButton testID="admin-back-home" label="‹ Bekleyen işlere dön" height={38} size={12} onPress={() => router.replace('/admin')} /> : null}
+      {only ? <GhostButton testID="admin-back-home" label="‹ Bekleyen işlere dön" height={44} size={13} onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin'))} /> : null}
       {whole && tab === 'today' && roles.length > 0 ? <><AdminHome /><PlatformOverview /></> : null}
       {only || rulesOnly || tab === 'rules' || tab === 'market' ? <Field testID="admin-reason" label={tab === 'market' || only ? 'Gerekçe (her karar için zorunlu)' : 'Gerekçe (onay ve yayın için zorunlu)'} value={note} onChangeText={setNote} placeholder="ör. Kaynak metinle karşılaştırıldı" /> : null}
 
@@ -138,11 +141,12 @@ export function AdminLegacy({ rulesOnly = false }: { rulesOnly?: boolean }) {
       {!rulesOnly && show('market') && (queue.data || queue.error) ? (
         <>
           {only ? null : <><SectionLabel>PAZAR YERİ · ÇALIŞMA LİSTELERİ</SectionLabel><MarketOps /></>}
-          {only === 'authorizations' ? null : <SectionLabel>PAZAR YERİ · BEKLEYEN BELGELER</SectionLabel>}
+          {only === 'authorizations' || sel ? null : <SectionLabel>PAZAR YERİ · BEKLEYEN BELGELER</SectionLabel>}
+          {gone ? <Text testID="admin-record-gone" style={type(13, 500, { color: C.t2, lh: 1.5 })}>Bu kayıt artık bekleyen listede değil.</Text> : null}
           {queue.error ? <ErrorBox message={queue.error} /> : null}
-          {only === 'authorizations' ? null : queue.data?.verifications.length === 0 ? <Text style={type(12, 400, { color: C.t2 })}>Bekleyen belge yok.</Text> : null}
-          {(only === 'authorizations' ? [] : queue.data?.verifications ?? []).map(v => (
-            <Card key={v.id} style={{ gap: 6 }}>
+          {only === 'authorizations' || sel ? null : queue.data?.verifications.length === 0 ? <Text style={type(12, 400, { color: C.t2 })}>Bekleyen belge yok.</Text> : null}
+          {picked(only === 'authorizations' ? [] : queue.data?.verifications ?? []).map(v => (
+            <Card key={v.id} testID={`ver-card-${v.id}`} style={{ gap: 6 }}>
               <Text style={type(13.5, 600)}>{v.display_name} · {v.kind === 'identity' ? 'Kimlik' : v.kind === 'credential' ? credentialLabel(v.credential_type ?? '') : 'İşletme kaydı'}</Text>
               <Text style={type(12, 400, { color: C.t2 })}>{v.issuer} · {v.document_ref}{v.valid_until ? ` · ${fmtDate(v.valid_until)} tarihine kadar` : ''}</Text>
               {v.file_scan?.message ? <Text testID="ver-scan-why" style={type(12, 500, { color: v.file_scan.status === 'blocked' ? C.crit : C.warn, lh: 1.45 })}>{v.file_scan.message}</Text> : null}
@@ -157,9 +161,9 @@ export function AdminLegacy({ rulesOnly = false }: { rulesOnly?: boolean }) {
               </View>
             </Card>
           ))}
-          {only === 'verifications' ? null : <SectionLabel>PAZAR YERİ · KATEGORİ BAŞVURULARI</SectionLabel>}
+          {only === 'verifications' || sel ? null : <SectionLabel>PAZAR YERİ · KATEGORİ BAŞVURULARI</SectionLabel>}
           {only === 'verifications' ? null : <Field label="Onay bitiş tarihi (YYYY-AA-GG) — dayandığı belgelerin bitişini geçemez" testID="auth-valid-until" value={validUntil} onChangeText={setValidUntil} placeholder="ör. 2027-10-31" />}
-          {(only === 'verifications' ? [] : queue.data?.authorizations ?? []).map(a => (
+          {picked(only === 'verifications' ? [] : queue.data?.authorizations ?? []).map(a => (
             <Card key={a.id} style={{ gap: 6 }}>
               <Text style={type(13.5, 600)}>{a.display_name} · {a.category_name}</Text>
               <Text style={type(12, 400, { color: C.t2 })}>Gerekli: kimlik + {a.required_credentials.map(credentialLabel).join(', ')}</Text>

@@ -32,6 +32,10 @@ const TABS: Tab[] = [
   { key: 'more', label: 'Daha', Icon: GridIcon, isActive: p => MORE_PREFIXES.some(m => p === m || p.startsWith(m + '/') || p.startsWith(m + 's')), go: () => goRoot('/more') },
 ];
 
+/** Çubuğun ölçüleri tek yerde: ekranların alt boşluğu da bunlardan hesaplanır (güvenli alan bir kez sayılır). */
+export const TAB_HEIGHT = 62;
+export const tabBottom = (inset: number) => Math.max(8, inset);
+
 const isTraining = (p: string) => p.startsWith('/training');
 /** Staff see their own work only: the fourth tab is their trainings (the vault is for managers). */
 const STAFF_TABS: Tab[] = TABS.map(t => t.key === 'docs' ? { key: 'training', label: 'Eğitim', Icon: TrainingIcon, isActive: isTraining, go: () => goRoot('/trainings') }
@@ -86,13 +90,13 @@ export function TabBar() {
   if (typing) return null;
   // Her sekme adını yazar; seçili olan koyu hapa, "Sıradaki kontrol" neon hapa döner.
   return (
-    <View accessibilityRole="tablist" testID="tab-bar" style={[styles.bar, { bottom: Math.max(10, insets.bottom) }, glass, lift]}>
+    <View accessibilityRole="tablist" testID="tab-bar" style={[styles.bar, { bottom: tabBottom(insets.bottom) }, tabs.length <= 3 && { left: 0, right: 0, marginHorizontal: 'auto', width: tabs.length * 132 + 12 }, glass, lift]}>
       {tabs.map(({ key, label, short, Icon, isActive, go }) => {
         const active = isActive(path), next = key === 'next';
         const fg = active ? C.ink : next ? C.onNeon : C.t2;
         return (
           <Tap key={key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }} onPress={go}
-            style={{ flex: 1, height: 54, borderRadius: 999, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: active ? C.accent : next ? C.neon : 'transparent' }}>
+            style={{ flex: 1, height: 50, borderRadius: 999, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: active ? C.accent : next ? C.neon : 'transparent' }}>
             <Icon size={21} color={fg} />
             <Text numberOfLines={1} style={type(11, 600, { color: fg })}>{short ?? label}</Text>
           </Tap>
@@ -103,5 +107,5 @@ export function TabBar() {
 }
 
 const styles = StyleSheet.create({
-  bar: { position: 'absolute', left: 10, right: 10, height: 66, paddingHorizontal: 6, gap: 2, flexDirection: 'row', alignItems: 'center', borderRadius: 999 },
+  bar: { position: 'absolute', left: 10, right: 10, height: TAB_HEIGHT, paddingHorizontal: 6, gap: 2, flexDirection: 'row', alignItems: 'center', borderRadius: 999 },
 });

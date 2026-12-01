@@ -8,11 +8,12 @@ import { goBack } from '../state/app';
 import { C, glass, soft, tint, type } from '../theme';
 import { useApi } from '../api/useApi';
 import { Backdrop, BrandMark } from './Brand';
+import { TAB_HEIGHT, tabBottom } from './TabBar';
 import { BackIcon, BellIcon } from './Icons';
 import { Tap } from './ui';
 
-/** Bottom padding that keeps content clear of the floating tab bar. */
-export const TAB_CLEARANCE = 108;
+/** Son satır ile yüzen çubuk arasında bırakılan boşluk. */
+const TAB_GAP = 20;
 
 type Props = {
   children: ReactNode;
@@ -29,21 +30,25 @@ type Props = {
   siteLine?: string | null;
   /** The desk shell already names the page; no second header inside it. */
   noHeader?: boolean;
+  /** Kök sayfa: geri düğmesi yok, alçak ve düz (cam olmayan) başlık. */
+  root?: boolean;
 };
 
-export function Screen({ children, title, titleEn, gap = 12, contentStyle, onRefresh, refreshing = false, siteId, siteLine, noHeader = false }: Props) {
+export function Screen({ children, title, titleEn, gap = 12, contentStyle, onRefresh, refreshing = false, siteId, siteLine, noHeader = false, root = false }: Props) {
   const insets = useSafeAreaInsets();
   // The glass header floats over the content, so the content starts below its measured height and scrolls under it.
-  const [measured, setHead] = useState(insets.top + 68);
+  const [measured, setHead] = useState(insets.top + (root ? 56 : 68));
+  // Çubuğun üstü: güvenli alan (bir kez) + çubuk yüksekliği.
+  const clearance = tabBottom(insets.bottom) + TAB_HEIGHT + TAB_GAP;
   const head = noHeader ? 4 : measured;
   // A focused field or a scrolled-to control must never end up behind the header or the tab bar.
-  const scrollPad = Platform.OS === 'web' ? ({ scrollPaddingTop: head + 8, scrollPaddingBottom: TAB_CLEARANCE } as unknown as ViewStyle) : null;
+  const scrollPad = Platform.OS === 'web' ? ({ scrollPaddingTop: head + 8, scrollPaddingBottom: clearance } as unknown as ViewStyle) : null;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Backdrop />
       <ScrollView
         style={[{ flex: 1 }, scrollPad]}
-        contentContainerStyle={[{ paddingTop: head + 10, paddingHorizontal: 16, paddingBottom: TAB_CLEARANCE + insets.bottom, gap }, contentStyle]}
+        contentContainerStyle={[{ paddingTop: head + 10, paddingHorizontal: 16, paddingBottom: clearance, gap }, contentStyle]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.lime} progressViewOffset={head} /> : undefined}
@@ -52,8 +57,8 @@ export function Screen({ children, title, titleEn, gap = 12, contentStyle, onRef
       </ScrollView>
       {noHeader ? null : (
       <View onLayout={e => setHead(Math.round(e.nativeEvent.layout.height))}
-        style={[{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, zIndex: 5 }, soft, glass]}>
-        {title === undefined ? <BrandHeader /> : <SubHeader title={title} titleEn={titleEn} siteId={siteId} siteLine={siteLine} />}
+        style={[{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + (root ? 4 : 8), zIndex: 5 }, root ? { backgroundColor: C.bg } : [{ borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }, soft, glass]]}>
+        {title === undefined ? <BrandHeader /> : <SubHeader title={title} titleEn={titleEn} siteId={siteId} siteLine={siteLine} root={root} />}
       </View>
       )}
     </View>
@@ -142,16 +147,16 @@ function NotificationBell({ companyId }: { companyId: string }) {
   );
 }
 
-function SubHeader({ title, titleEn, siteId, siteLine }: { title: string; titleEn?: string; siteId?: string | null; siteLine?: string | null }) {
+function SubHeader({ title, titleEn, siteId, siteLine, root }: { title: string; titleEn?: string; siteId?: string | null; siteLine?: string | null; root?: boolean }) {
   const { company } = useSession();
   const siteName = siteLine || (siteId ? company?.sites.find(s => s.id === siteId)?.name : null);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 2, paddingHorizontal: 16, paddingBottom: 10 }}>
-      <Tap accessibilityLabel="Geri" onPress={goBack} style={[{ width: 46, height: 46, borderRadius: 999, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }, soft]}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 2, paddingHorizontal: 16, paddingBottom: root ? 6 : 10, minHeight: root ? 48 : undefined }}>
+      {root ? <BrandMark size={34} /> : <Tap accessibilityLabel="Geri" onPress={goBack} style={[{ width: 46, height: 46, borderRadius: 999, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }, soft]}>
         <BackIcon />
-      </Tap>
+      </Tap>}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={type(17, 700, { ls: -0.015 })}>{title}</Text>
+        <Text accessibilityRole={root ? 'header' : undefined} style={type(17, 700, { ls: -0.015 })}>{title}</Text>
         {/* B-16: Türkçe ekranda İngilizce alt başlık gösterilmez (titleEn yalnızca geriye uyumluluk için kabul edilir). */}
         {/* İşletme ve şube ayrı satırlarda: uzun işletme adı şube adını kesmesin. */}
         {company ? (
@@ -162,6 +167,9 @@ function SubHeader({ title, titleEn, siteId, siteLine }: { title: string; titleE
         ) : null}
       </View>
       <EnvBadge />
+      {/* Kök başlıkta çevrimdışı / eşitlenmemiş kayıt göstergesi ve bildirim zili korunur. */}
+      {root ? <SyncChip /> : null}
+      {root && company ? <NotificationBell companyId={company.id} /> : null}
     </View>
   );
 }
